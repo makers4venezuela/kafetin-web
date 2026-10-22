@@ -1932,21 +1932,41 @@ function renderReportes(rep, alerts) {
 // ─────────────────────────────────────────────────────────────
 function lookupBc(bc, mode) {
   scanMode = mode;
-  const inputId = mode === 'venta' ? 'v-scan' : 'c-scan';
-  document.getElementById(inputId).value = '';
+  const inputEl = document.getElementById(mode === 'venta' ? 'v-scan' : 'c-scan');
+  if (inputEl) inputEl.value = '';
   toast('Buscando código…');
   api('lookupBarcode', { barcode: bc }).then(res => {
-    if (res) {
-      onBarcodeDetected(bc);
-    } else {
+    if (!res) {
+      // Barcode no registrado — abrir sheet de registro
       pendingBc = bc;
       document.getElementById('bs-bc-code').textContent = bc;
       document.getElementById('nb-color').value = '';
       abrirBS('bs-new-bc');
+      return;
     }
+    // Barcode encontrado — usar resultado directo sin segunda llamada
+    if (res.esProducto) {
+      if (mode === 'venta') {
+        if (!res.precio) { toast('Sin precio configurado', 'warn'); return; }
+        agregarAlCarrito({ tipo:'producto', nombre:res.nombre||res.color, material:res.material, color:res.color, barcode:bc, cantidad:1, precio:res.precio, esProducto:true });
+        toast('✓ ' + (res.nombre||res.color) + ' agregado', 'ok');
+      } else {
+        document.getElementById('c-pro-bc').value = bc;
+        lookupBcProducto(bc);
+      }
+      return;
+    }
+    // Filamento
+    const f = fils.find(x => x.material === res.material && x.color === res.color)
+      || { ...res, costo: calcCosto(res.material, res.color), precio: calcVenta(res.material, res.color), barcode: bc, stock: 0, minimo: 6, key: res.material+'|'+res.color };
+    f.barcode = bc;
+    if (navigator.vibrate) navigator.vibrate(80);
+    toast('✓ ' + res.material + ' ' + res.color, 'ok');
+    selectFil(mode, f);
   }).catch(() => {
     pendingBc = bc;
     document.getElementById('bs-bc-code').textContent = bc;
+    document.getElementById('nb-color').value = '';
     abrirBS('bs-new-bc');
   });
 }
@@ -1961,13 +1981,11 @@ function onBarcodeDetected(bc) {
   // Lookup general
   api('lookupBarcode', { barcode: bc }).then(res => {
     if (!res) {
-      // No registrado
-      if (scanMode === 'venta') {
-        pendingBc = bc;
-        document.getElementById('bs-bc-code').textContent = bc;
-        document.getElementById('nb-color').value = '';
-        abrirBS('bs-new-bc');
-      }
+      // No registrado — abrir hoja de registro tanto en venta como en compra
+      pendingBc = bc;
+      document.getElementById('bs-bc-code').textContent = bc;
+      document.getElementById('nb-color').value = '';
+      abrirBS('bs-new-bc');
       return;
     }
     if (res.esProducto) {
