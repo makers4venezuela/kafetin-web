@@ -469,6 +469,14 @@ input:focus,select:focus{border-color:var(--y)}
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">Notas del pedido</div>
+        <div class="fg" style="margin:0">
+          <textarea id="v-notas" placeholder="Instrucciones especiales, referencias, notas de entrega…" rows="2"
+            style="resize:none;width:100%;border:1.5px solid var(--bdr);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;color:var(--txt);background:var(--card);line-height:1.4"></textarea>
+        </div>
+      </div>
+
       <div style="background:#fff;border-radius:16px;padding:20px;margin-bottom:14px;text-align:center;border:2px solid var(--g)">
         <div style="font-size:11px;color:var(--gray);letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px">Total de la venta</div>
         <div id="v-total-display" style="font-size:40px;font-weight:900;color:#2E7D32">$0</div>
@@ -1007,6 +1015,7 @@ input:focus,select:focus{border-color:var(--y)}
     <div class="fg"><label>Nombre *</label><input type="text" id="nc-nombre" placeholder="Juan García" autocomplete="off"></div>
     <div class="fg"><label>Teléfono *</label><input type="tel" id="nc-tel" placeholder="300 123 4567"></div>
   </div>
+  <div class="fg"><label>Cédula</label><input type="text" id="nc-cedula" placeholder="1234567890" inputmode="numeric" autocomplete="off"></div>
   <div class="fg"><label>Empresa (opcional)</label><input type="text" id="nc-empresa" placeholder="Ej: Impresos Bogotá S.A.S." autocomplete="off"></div>
   <div class="fg"><label>Correo</label><input type="email" id="nc-correo" placeholder="juan@email.com"></div>
   <div class="r2">
@@ -1417,6 +1426,7 @@ function resetVender() {
   document.getElementById('v-step2').classList.add('hidden');
   document.getElementById('v-step3').classList.add('hidden');
   document.getElementById('v-scan').value = '';
+  const notasEl = document.getElementById('v-notas'); if (notasEl) notasEl.value = '';
   _resetCliCard();
   renderCarrito();
   if (fils.length) renderFilList('v-flist', fils, 'venta');
@@ -1507,7 +1517,8 @@ async function confirmarVenta() {
     canal, vendedor: vend,
     clienteNombre: vCliente ? vCliente.nombre : '',
     clienteTelefono: vCliente ? vCliente.telefono : '',
-    pagado: vPagado, metodoPago: vPagado ? vMetodo : 'Pendiente'
+    pagado: vPagado, metodoPago: vPagado ? vMetodo : 'Pendiente',
+    notas: (document.getElementById('v-notas').value || '').trim()
   };
 
   let totalVenta = 0;
@@ -2133,13 +2144,14 @@ function cerrarBS(id) {
 }
 
 function abrirNuevoCli() { abrirBS('bs-new-cli'); setTimeout(() => document.getElementById('nc-nombre').focus(), 300); }
-function cerrarNuevoCli() { cerrarTodosBS(); ['nc-nombre','nc-tel','nc-empresa','nc-correo','nc-ciudad','nc-dir'].forEach(id=>document.getElementById(id).value=''); }
+function cerrarNuevoCli() { cerrarTodosBS(); ['nc-nombre','nc-tel','nc-cedula','nc-empresa','nc-correo','nc-ciudad','nc-dir'].forEach(id=>document.getElementById(id).value=''); }
 
 function guardarCliente() {
   const nombre   = document.getElementById('nc-nombre').value.trim();
   const telefono = document.getElementById('nc-tel').value.trim();
   if (!nombre || !telefono) { toast('Nombre y teléfono son obligatorios', 'warn'); return; }
   const d = { nombre, telefono,
+    cedula: document.getElementById('nc-cedula').value.trim(),
     empresa: document.getElementById('nc-empresa').value.trim(),
     correo: document.getElementById('nc-correo').value.trim(),
     ciudad: document.getElementById('nc-ciudad').value.trim(),
