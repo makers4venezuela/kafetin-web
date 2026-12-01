@@ -796,6 +796,18 @@ function imageFor(p){
   /* ── Bicolor: archivos nombrados "PLA BICOLOR [COLOR].jpg" ── */
   if(p.material==="pla-bicolor"){
     const BICOLOR_MAP={
+      // Con / (formato real del inventario)
+      "NEGRO/BEIGE":"NEGRO BEIGE",
+      "NEGRO/AZUL SEDA":"NEGRO AZUL",
+      "NEGRO/MORADO":"NEGRO MORADO",
+      "NEGRO/VERDE BICHE":"NEGRO VERDE",
+      "NEGRO/BLANCO":"NEGRO BLANCO",
+      "NEGRO/NARANJA":"NEGRO NARANJA",
+      "ROJO/AZUL SEDA":"AZUL ROJO",
+      "FUCSIA/AZUL SEDA":"DORADO FUCSIA",
+      "DORADO/FUCSIA":"DORADO FUCSIA",
+      "VERDE/AMARILLO":"VERDE AMARILLO",
+      // Con - (fallback gviz)
       "AZUL-NEGRO":"NEGRO AZUL",       "NEGRO-AZUL":"NEGRO AZUL",
       "BEIGE-NEGRO":"NEGRO BEIGE",     "NEGRO-BEIGE":"NEGRO BEIGE",
       "DORADO-FUCSIA":"DORADO FUCSIA", "FUCSIA-DORADO":"DORADO FUCSIA",
@@ -806,7 +818,7 @@ function imageFor(p){
       "NEGRO-NARANJA":"NEGRO NARANJA", "NARANJA-NEGRO":"NEGRO NARANJA",
       "VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO",
     };
-    const name=BICOLOR_MAP[colorUp]||colorUp; // usa el color directamente si no hay remap
+    const name=BICOLOR_MAP[colorUp]||colorUp;
     return "FILAMENTOS/PLA BICOLOR "+name+".jpg";
   }
 

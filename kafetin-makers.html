@@ -1024,6 +1024,18 @@ function ctImageFor(p){
      Remap solo para variaciones conocidas de nombre. */
   if(p.material==="pla-bicolor"){
     const BM={
+      // Con / (formato real del inventario)
+      "NEGRO/BEIGE":"NEGRO BEIGE",
+      "NEGRO/AZUL SEDA":"NEGRO AZUL",
+      "NEGRO/MORADO":"NEGRO MORADO",
+      "NEGRO/VERDE BICHE":"NEGRO VERDE",
+      "NEGRO/BLANCO":"NEGRO BLANCO",
+      "NEGRO/NARANJA":"NEGRO NARANJA",
+      "ROJO/AZUL SEDA":"AZUL ROJO",
+      "FUCSIA/AZUL SEDA":"DORADO FUCSIA",
+      "DORADO/FUCSIA":"DORADO FUCSIA",
+      "VERDE/AMARILLO":"VERDE AMARILLO",
+      // Con - (fallback gviz)
       "AZUL-NEGRO":"NEGRO AZUL","NEGRO-AZUL":"NEGRO AZUL",
       "BEIGE-NEGRO":"NEGRO BEIGE","NEGRO-BEIGE":"NEGRO BEIGE",
       "DORADO-FUCSIA":"DORADO FUCSIA","FUCSIA-DORADO":"DORADO FUCSIA",
@@ -1034,7 +1046,7 @@ function ctImageFor(p){
       "NEGRO-NARANJA":"NEGRO NARANJA","NARANJA-NEGRO":"NEGRO NARANJA",
       "VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO",
     };
-    const name=BM[cu]||cu; // usa el color directamente si no hay remap
+    const name=BM[cu]||cu;
     return "FILAMENTOS/PLA BICOLOR "+name+".jpg";
   }
   /* Remaps de color */
