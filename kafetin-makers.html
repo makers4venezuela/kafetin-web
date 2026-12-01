@@ -1086,7 +1086,8 @@ async function ctLoadProducts(){
       if(!item.material||!item.color)return;
       let matKey=ctNormMat(item.material,item.color);
       if(!matKey)return;
-      if((item.color||'').toUpperCase().includes('SUNLU')) matKey='otras';
+      const isSunlu=(item.color||'').toUpperCase().includes('SUNLU')||(item.material||'').toUpperCase().includes('SUNLU');
+      if(isSunlu) matKey='otras';
       const price=Number(item.price)||0;
       if(!price)return;
       products.push({
@@ -1095,7 +1096,7 @@ async function ctLoadProducts(){
         color:item.color,
         price,
         available:item.available!==false,
-        brand:item.brand||'4DLAB',
+        brand:isSunlu?'SUNLU':(item.brand||'4DLAB'),
         statusLabel:item.available!==false?'Disponible':'Agotado'
       });
     });
