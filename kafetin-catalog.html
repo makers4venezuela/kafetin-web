@@ -806,8 +806,8 @@ function imageFor(p){
       "NEGRO-NARANJA":"NEGRO NARANJA", "NARANJA-NEGRO":"NEGRO NARANJA",
       "VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO",
     };
-    const name=BICOLOR_MAP[colorUp];
-    return name?"FILAMENTOS/PLA BICOLOR "+name+".jpg":"";
+    const name=BICOLOR_MAP[colorUp]||colorUp; // usa el color directamente si no hay remap
+    return "FILAMENTOS/PLA BICOLOR "+name+".jpg";
   }
 
   /* ── Remaps de nombre de color (hoja → archivo) ── */

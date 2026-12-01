@@ -1019,10 +1019,23 @@ function ctNormMat(rawMat,rawCol){const m=ctDeburr(rawMat||""),c=ctDeburr(rawCol
 function ctDispMat(key){return{pla:"PLA","pla-bicolor":"PLA Bicolor",petg:"PETG",abs:"ABS",tpu:"TPU",pp:"PP"}[key]||key.toUpperCase();}
 function ctImageFor(p){
   const cu=p.color.toUpperCase();
-  /* Bicolor — archivos "PLA BICOLOR [COLOR].jpg" */
+  /* Bicolor — archivos "PLA BICOLOR [COLOR].jpg"
+     El color viene directo del inventario (ej: "Negro Azul") — se usa tal cual.
+     Remap solo para variaciones conocidas de nombre. */
   if(p.material==="pla-bicolor"){
-    const BM={"AZUL-NEGRO":"NEGRO AZUL","NEGRO-AZUL":"NEGRO AZUL","BEIGE-NEGRO":"NEGRO BEIGE","NEGRO-BEIGE":"NEGRO BEIGE","DORADO-FUCSIA":"DORADO FUCSIA","FUCSIA-DORADO":"DORADO FUCSIA","ROJO-AZUL":"AZUL ROJO","AZUL-ROJO":"AZUL ROJO","VERDE BICHE-NEGRO":"NEGRO VERDE","NEGRO-VERDE":"NEGRO VERDE","NEGRO-BLANCO":"NEGRO BLANCO","BLANCO-NEGRO":"NEGRO BLANCO","NEGRO-MORADO":"NEGRO MORADO","MORADO-NEGRO":"NEGRO MORADO","NEGRO-NARANJA":"NEGRO NARANJA","NARANJA-NEGRO":"NEGRO NARANJA","VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO"};
-    const name=BM[cu];return name?"FILAMENTOS/PLA BICOLOR "+name+".jpg":"";
+    const BM={
+      "AZUL-NEGRO":"NEGRO AZUL","NEGRO-AZUL":"NEGRO AZUL",
+      "BEIGE-NEGRO":"NEGRO BEIGE","NEGRO-BEIGE":"NEGRO BEIGE",
+      "DORADO-FUCSIA":"DORADO FUCSIA","FUCSIA-DORADO":"DORADO FUCSIA",
+      "ROJO-AZUL":"AZUL ROJO","AZUL-ROJO":"AZUL ROJO",
+      "VERDE BICHE-NEGRO":"NEGRO VERDE","NEGRO-VERDE":"NEGRO VERDE",
+      "NEGRO-BLANCO":"NEGRO BLANCO","BLANCO-NEGRO":"NEGRO BLANCO",
+      "NEGRO-MORADO":"NEGRO MORADO","MORADO-NEGRO":"NEGRO MORADO",
+      "NEGRO-NARANJA":"NEGRO NARANJA","NARANJA-NEGRO":"NEGRO NARANJA",
+      "VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO",
+    };
+    const name=BM[cu]||cu; // usa el color directamente si no hay remap
+    return "FILAMENTOS/PLA BICOLOR "+name+".jpg";
   }
   /* Remaps de color */
   const CR={"NARANJA CHEDDAR":"NARANJA","BLANCO MARMOL":"MARMOL","GRIS":"GRIS 2024","DORADO":"DORADO SILK","LITOFANIA":"BLANCO","AZUL SED":"AZUL SEDA"};
