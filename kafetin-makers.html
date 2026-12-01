@@ -1017,7 +1017,22 @@ function ctDeburr(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").to
 function ctResolveColor(raw){if(!raw)return{c1:"#888"};const norm=ctDeburr(String(raw));const parts=norm.split(/\s*[\/+&]\s*|\s+y\s+|\s*-\s*/).map(s=>s.trim()).filter(Boolean);const lookup=n=>{if(CT_COLOR_MAP[n])return CT_COLOR_MAP[n];let best=null;for(const k of Object.keys(CT_COLOR_MAP))if(n.includes(k)&&(!best||k.length>best.length))best=k;return best?CT_COLOR_MAP[best]:null;};if(parts.length>=2){const c1=lookup(parts[0]),c2=lookup(parts[1]);if(c1&&c2&&c1!==c2)return{c1,c2};}const single=lookup(norm);if(single)return{c1:single};let h=0;for(const ch of norm)h=(h*31+ch.charCodeAt(0))>>>0;return{c1:`hsl(${h%360},35%,55%)`};}
 function ctNormMat(rawMat,rawCol){const m=ctDeburr(rawMat||""),c=ctDeburr(rawCol||"");let fam=null;if(m.startsWith("pla"))fam="pla";else if(m.startsWith("petg"))fam="petg";else if(m.startsWith("abs"))fam="abs";else if(m.startsWith("tpu"))fam="tpu";else if(m.startsWith("pp"))fam="pp";if(!fam)return null;if(fam==="pla"&&(m.includes("bicolor")||/\s*[-\/+]\s*/.test(c)))return "pla-bicolor";return fam;}
 function ctDispMat(key){return{pla:"PLA","pla-bicolor":"PLA Bicolor",petg:"PETG",abs:"ABS",tpu:"TPU",pp:"PP"}[key]||key.toUpperCase();}
-function ctImageFor(p){if(p.brand&&p.brand!=="4DLAB"){const BRAND_IMG={"SUNLU":{"DORADO SILK SUNLU":"sunlu PLA dorado"}};const brandMap=BRAND_IMG[p.brand.toUpperCase()]||{};const fileKey=brandMap[p.color.toUpperCase()]||null;const fileName=fileKey||`${p.brand} ${p.material.toUpperCase()} ${p.color.toUpperCase()}`;return`FILAMENTOS/${fileName}.jpg`;}const BICOLOR_MAP={"AZUL SEDA-FUCSIA":"AZUL FUCSIA","AZUL-NEGRO":"NEGRO AZUL","BEIGE-NEGRO":"NEGRO BEIGE","DORADO-FUCSIA":"DORADO FUCSIA","ROJO-AZUL":"AZUL ROJO","VERDE BICHE-NEGRO":"NEGRO VERDE","AZUL-MARINO":"AZUL MARINO","MARINO-AZUL":"AZUL MARINO","NEGRO-ROJO":"NEGRO ROJO","ROJO-NEGRO":"NEGRO ROJO","NEGRO-BLANCO":"NEGRO BLANCO","BLANCO-NEGRO":"NEGRO BLANCO","NEGRO-MORADO":"NEGRO MORADO","MORADO-NEGRO":"NEGRO MORADO","NEGRO-NARANJA":"NEGRO NARANJA","NARANJA-NEGRO":"NEGRO NARANJA","VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO"};if(p.material==="pla-bicolor"){const name=BICOLOR_MAP[p.color.toUpperCase()];return name?"FILAMENTOS/"+name+".jpg":"";}const FULL_PATH={"AZUL MARINO":"FILAMENTOS/AZUL MARINO.jpg"};const cu=p.color.toUpperCase();if(FULL_PATH[cu])return FULL_PATH[cu];const PLA_OV={"NARANJA CHEDDAR":"NARANJA","AZUL SEDA":"AZUL SED","BLANCO MARMOL":"MARMOL","BRONCE":"OLD BRONCE","GRIS":"GRIS 2024","NEGRO CARBONO":"NEGRO","DORADO":"DORADO SILK","LITOFANIA":"BLANCO"};const imgName=PLA_OV[cu]||cu;if(p.material==="petg")return "FILAMENTOS/PETG "+imgName+".jpg";if(p.material==="pp")return "FILAMENTOS/PP "+imgName+".jpg";if(p.material==="tpu"){const TPU_OV={"AZUL":"AZUL REY"};return "FILAMENTOS/PLA "+(TPU_OV[cu]||imgName)+".jpg";}return "FILAMENTOS/PLA "+imgName+".jpg";}
+function ctImageFor(p){
+  const cu=p.color.toUpperCase();
+  /* Bicolor — archivos "PLA BICOLOR [COLOR].jpg" */
+  if(p.material==="pla-bicolor"){
+    const BM={"AZUL-NEGRO":"NEGRO AZUL","NEGRO-AZUL":"NEGRO AZUL","BEIGE-NEGRO":"NEGRO BEIGE","NEGRO-BEIGE":"NEGRO BEIGE","DORADO-FUCSIA":"DORADO FUCSIA","FUCSIA-DORADO":"DORADO FUCSIA","ROJO-AZUL":"AZUL ROJO","AZUL-ROJO":"AZUL ROJO","VERDE BICHE-NEGRO":"NEGRO VERDE","NEGRO-VERDE":"NEGRO VERDE","NEGRO-BLANCO":"NEGRO BLANCO","BLANCO-NEGRO":"NEGRO BLANCO","NEGRO-MORADO":"NEGRO MORADO","MORADO-NEGRO":"NEGRO MORADO","NEGRO-NARANJA":"NEGRO NARANJA","NARANJA-NEGRO":"NEGRO NARANJA","VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO"};
+    const name=BM[cu];return name?"FILAMENTOS/PLA BICOLOR "+name+".jpg":"";
+  }
+  /* Remaps de color */
+  const CR={"NARANJA CHEDDAR":"NARANJA","BLANCO MARMOL":"MARMOL","GRIS":"GRIS 2024","DORADO":"DORADO SILK","LITOFANIA":"BLANCO","AZUL SED":"AZUL SEDA"};
+  const imgName=CR[cu]||cu;
+  if(p.material==="abs")  return "FILAMENTOS/ABS "+imgName+".jpg";
+  if(p.material==="petg") return "FILAMENTOS/PETG "+imgName+".jpg";
+  if(p.material==="pp")   return "FILAMENTOS/PP "+imgName+".jpg";
+  if(p.material==="tpu"){const ext=cu==="AZUL"?"png":"jpg";return "FILAMENTOS/TPU "+imgName+"."+ext;}
+  return "FILAMENTOS/PLA "+imgName+".jpg";
+}
 
 const ctFmt=n=>"$"+Math.round(n).toLocaleString("es-CO");
 const ctSlug=s=>ctDeburr(String(s)).replace(/[^a-z0-9]+/g,"-");
