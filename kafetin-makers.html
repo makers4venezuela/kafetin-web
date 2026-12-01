@@ -1009,6 +1009,7 @@ const CT_MATERIALS = [
   {key:"abs",label:"ABS",match:m=>m==="abs"},
   {key:"tpu",label:"TPU",match:m=>m==="tpu"},
   {key:"pp",label:"PP",match:m=>m==="pp"},
+  {key:"otras",label:"Otras Marcas",match:m=>m==="otras"},
 ];
 
 const CT_COLOR_MAP = {"negro":"#1a1a1a","blanco":"#f1ede2","litofania":"#f1ede2","hueso":"#e6dec8","crema":"#ead9b6","beige":"#d8c08e","rojo":"#c5302e","rojo seda":"#b02828","rojo oscuro":"#8a1f1d","vino":"#6e1d27","azul":"#1f4b8e","azul cielo":"#6fb3d9","azul claro":"#6fb3d9","celeste":"#7cc1de","azul oscuro":"#14305c","azul marino":"#14305c","marino":"#14305c","navy":"#14305c","azul electrico":"#1e6fe0","azul rey":"#1e4dad","azul sed":"#8fabc7","azul seda":"#8fabc7","azul pastel":"#a8c4dc","verde":"#2e7d4f","verde claro":"#7bc26b","verde manzana":"#b7c44a","verde lima":"#bfd24a","verde biche":"#9fbf3a","verde oscuro":"#1f5237","verde pino":"#1d4b34","verde militar":"#4a5530","verde menta":"#8fcfb1","verde agua":"#7cc7be","verde turquesa":"#1fa9a3","verde esmeralda":"#1a7a4a","verde pastel":"#a8d5a2","verde neon":"#39ff14","verde glitter":"#2e7d4f","amarillo":"#f2c029","amarillo limon":"#e8e832","mostaza":"#c89a1c","ocre":"#b8841c","amarillo tras":"#f2e060","naranja":"#e8732a","naranja neon":"#ff7a20","naranja cheddar":"#e8732a","morado":"#6b3a8a","purpura":"#6b3a8a","violeta":"#6b3a8a","lila":"#9c7ec0","morado traslucido":"#8a5aaa","rosa":"#e08aa6","rosado":"#e08aa6","rosa claro":"#f0bdca","rosado pastel":"#f4c6d4","rosado piel":"#e8b89a","fucsia":"#c83a87","magenta":"#c83a87","gris":"#8d8a86","gris claro":"#c2bfba","gris oscuro":"#4d4a48","gris perla":"#b9b4ac","cafe":"#6a3f23","marron":"#6a3f23","chocolate":"#4a2812","plateado":"#b6b6b3","plata":"#b6b6b3","dorado":"#c9a23c","oro":"#c9a23c","cobre":"#b6743f","bronce":"#9c6b2a","old bronce":"#9c6b2a","bronce silk":"#b8860b","transparente":"#e8e8e0","cristal":"#e8e8e0","traslucido":"#e8e8e0","natural":"#e3d6b3","turquesa":"#1fa9a3","madera":"#a07043","negro carbono":"#222222","carbon":"#1a1a1a","marmol":"#e8e4d8","blanco marmol":"#e8e4d8","rojo glitter":"#c5302e","piel":"#e8b89a","skin":"#e8b89a","fluor":"#caff3a","neon":"#caff3a"};
@@ -1016,9 +1017,16 @@ const CT_COLOR_MAP = {"negro":"#1a1a1a","blanco":"#f1ede2","litofania":"#f1ede2"
 function ctDeburr(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 function ctResolveColor(raw){if(!raw)return{c1:"#888"};const norm=ctDeburr(String(raw));const parts=norm.split(/\s*[\/+&]\s*|\s+y\s+|\s*-\s*/).map(s=>s.trim()).filter(Boolean);const lookup=n=>{if(CT_COLOR_MAP[n])return CT_COLOR_MAP[n];let best=null;for(const k of Object.keys(CT_COLOR_MAP))if(n.includes(k)&&(!best||k.length>best.length))best=k;return best?CT_COLOR_MAP[best]:null;};if(parts.length>=2){const c1=lookup(parts[0]),c2=lookup(parts[1]);if(c1&&c2&&c1!==c2)return{c1,c2};}const single=lookup(norm);if(single)return{c1:single};let h=0;for(const ch of norm)h=(h*31+ch.charCodeAt(0))>>>0;return{c1:`hsl(${h%360},35%,55%)`};}
 function ctNormMat(rawMat,rawCol){const m=ctDeburr(rawMat||""),c=ctDeburr(rawCol||"");let fam=null;if(m.startsWith("pla"))fam="pla";else if(m.startsWith("petg"))fam="petg";else if(m.startsWith("abs"))fam="abs";else if(m.startsWith("tpu"))fam="tpu";else if(m.startsWith("pp"))fam="pp";if(!fam)return null;if(fam==="pla"&&(m.includes("bicolor")||/\s*[-\/+]\s*/.test(c)))return "pla-bicolor";return fam;}
-function ctDispMat(key){return{pla:"PLA","pla-bicolor":"PLA Bicolor",petg:"PETG",abs:"ABS",tpu:"TPU",pp:"PP"}[key]||key.toUpperCase();}
+function ctDispMat(key){return{pla:"PLA","pla-bicolor":"PLA Bicolor",petg:"PETG",abs:"ABS",tpu:"TPU",pp:"PP",otras:"Otras Marcas"}[key]||key.toUpperCase();}
 function ctImageFor(p){
   const cu=p.color.toUpperCase();
+  /* Otras marcas (SUNLU, etc.) */
+  if(p.material==="otras"){
+    const OTRAS_MAP={"DORADO SEDA SUNLU":"PLA DORADO SILK SUNLU"};
+    const fileName=OTRAS_MAP[cu]||cu;
+    const ext=fileName.endsWith(".webp")?"":".webp";
+    return "FILAMENTOS/"+fileName+ext;
+  }
   /* Bicolor — archivos "PLA BICOLOR [COLOR].jpg"
      El color viene directo del inventario (ej: "Negro Azul") — se usa tal cual.
      Remap solo para variaciones conocidas de nombre. */
@@ -1064,7 +1072,7 @@ const ctSlug=s=>ctDeburr(String(s)).replace(/[^a-z0-9]+/g,"-");
 const ctState={products:[],filter:"all",cart:new Map(),loading:true,error:null};
 
 window.google=window.google||{}; window.google.visualization=window.google.visualization||{}; window.google.visualization.Query=window.google.visualization.Query||{};
-window.google.visualization.Query.setResponse=function(json){try{const rows=(json.table&&json.table.rows)||[];const products=[];rows.forEach((row,i)=>{const cells=row.c||[];const rawMat=cells[0]&&(cells[0].v??cells[0].f);const rawColor=cells[1]&&(cells[1].v??cells[1].f);const rawBrand=cells[2]&&(cells[2].v??cells[2].f);const rawPrice=cells[3]&&(cells[3].v??cells[3].f);const rawStatus=cells[4];const rawStatusVal=rawStatus&&(rawStatus.v??rawStatus.f);if(!rawMat||!rawColor)return;const matKey=ctNormMat(rawMat,rawColor);if(!matKey)return;let price=0;if(typeof rawPrice==="number")price=rawPrice;else if(rawPrice)price=Number(String(rawPrice).replace(/[^0-9.]/g,""))||0;if(!price)return;const available=rawStatusVal===true||rawStatusVal===1||(typeof rawStatusVal==="string"&&(ctDeburr(rawStatusVal).includes("disponible")||rawStatusVal.includes("✅")));const color=String(rawColor).trim();const brand=rawBrand?String(rawBrand).trim().toUpperCase():"4DLAB";const statusStr=typeof rawStatusVal==="string"?rawStatusVal:available?"Disponible":"Agotado";products.push({id:`${matKey}-${ctSlug(color)}-${i}`,material:matKey,color,price,available,brand,statusLabel:statusStr.replace(/[✅⛔️🚫⏳]/g,"").trim()||(available?"Disponible":"Agotado")});});const CT_BLOCKED=[["pla-bicolor","NEGRO BEIGE"],["pla-bicolor","NEGRO MORADO"],["pla-bicolor","AZUL SEDA NEGRO"],["pla-bicolor","ROJO AZUL SEDA"],["pla","FUCCIA"],["tpu","AZUL REY"]];ctState.products=products.filter(p=>!CT_BLOCKED.some(([m,c])=>m===p.material&&c.toUpperCase()===p.color.toUpperCase()));ctState.loading=false;ctState.error=null;ctRender();}catch(err){ctState.loading=false;ctState.error=err.message;ctRender();}};
+window.google.visualization.Query.setResponse=function(json){try{const rows=(json.table&&json.table.rows)||[];const products=[];rows.forEach((row,i)=>{const cells=row.c||[];const rawMat=cells[0]&&(cells[0].v??cells[0].f);const rawColor=cells[1]&&(cells[1].v??cells[1].f);const rawBrand=cells[2]&&(cells[2].v??cells[2].f);const rawPrice=cells[3]&&(cells[3].v??cells[3].f);const rawStatus=cells[4];const rawStatusVal=rawStatus&&(rawStatus.v??rawStatus.f);if(!rawMat||!rawColor)return;let matKey=ctNormMat(rawMat,rawColor);if(!matKey)return;if((rawColor||'').toUpperCase().includes('SUNLU'))matKey='otras';let price=0;if(typeof rawPrice==="number")price=rawPrice;else if(rawPrice)price=Number(String(rawPrice).replace(/[^0-9.]/g,""))||0;if(!price)return;const available=rawStatusVal===true||rawStatusVal===1||(typeof rawStatusVal==="string"&&(ctDeburr(rawStatusVal).includes("disponible")||rawStatusVal.includes("✅")));const color=String(rawColor).trim();const brand=rawBrand?String(rawBrand).trim().toUpperCase():"4DLAB";const statusStr=typeof rawStatusVal==="string"?rawStatusVal:available?"Disponible":"Agotado";products.push({id:`${matKey}-${ctSlug(color)}-${i}`,material:matKey,color,price,available,brand,statusLabel:statusStr.replace(/[✅⛔️🚫⏳]/g,"").trim()||(available?"Disponible":"Agotado")});});const CT_BLOCKED=[["pla-bicolor","NEGRO BEIGE"],["pla-bicolor","NEGRO MORADO"],["pla-bicolor","AZUL SEDA NEGRO"],["pla-bicolor","ROJO AZUL SEDA"],["pla","FUCCIA"],["tpu","AZUL REY"]];ctState.products=products.filter(p=>!CT_BLOCKED.some(([m,c])=>m===p.material&&c.toUpperCase()===p.color.toUpperCase()));ctState.loading=false;ctState.error=null;ctRender();}catch(err){ctState.loading=false;ctState.error=err.message;ctRender();}};
 
 async function ctLoadProducts(){
   // Intenta primero el inventario real (GAS) — disponibilidad en tiempo real
@@ -1076,8 +1084,9 @@ async function ctLoadProducts(){
     const products=[];
     items.forEach((item,i)=>{
       if(!item.material||!item.color)return;
-      const matKey=ctNormMat(item.material,item.color);
+      let matKey=ctNormMat(item.material,item.color);
       if(!matKey)return;
+      if((item.color||'').toUpperCase().includes('SUNLU')) matKey='otras';
       const price=Number(item.price)||0;
       if(!price)return;
       products.push({
