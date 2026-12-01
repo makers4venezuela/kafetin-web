@@ -6,6 +6,8 @@
   <title>Calculadora de Fabricación — Kafetin v2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chequeo anticipado — evita flash del gate para usuarios ya registrados -->
+  <script>try{if(localStorage.getItem('kafetin_calc_access'))document.documentElement.classList.add('calc-unlocked');}catch(e){}</script>
   <style>
     :root {
       --navy:  #0F0F23;
@@ -25,6 +27,10 @@
       overflow-x: hidden;
       min-height: 100vh;
     }
+
+    /* Usuarios ya registrados — sin flash */
+    html.calc-unlocked #gate { display: none !important; }
+    html.calc-unlocked #calc-content { opacity: 1 !important; pointer-events: auto !important; user-select: auto !important; }
 
     /* ─── GATE ─── */
     #gate {
