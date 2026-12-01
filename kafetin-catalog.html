@@ -883,7 +883,7 @@ function loadProducts(){
         products.push({id:`${matKey}-${slug(color)}-${i}`,material:matKey,color,price,available,
           statusLabel:statusStr.replace(/[✅⛔️🚫⏳]/g,"").trim()||(available?"Disponible":"Agotado")});
       });
-      const BLOCKED=[["pla-bicolor","NEGRO BEIGE"],["pla-bicolor","NEGRO MORADO"],["pla-bicolor","AZUL SEDA NEGRO"],["pla-bicolor","ROJO AZUL SEDA"],["pla","FUCCIA"]];
+      const BLOCKED=[["pla-bicolor","NEGRO BEIGE"],["pla-bicolor","NEGRO MORADO"],["pla-bicolor","AZUL SEDA NEGRO"],["pla-bicolor","ROJO AZUL SEDA"],["pla","FUCCIA"],["tpu","AZUL REY"]];
       state.products=products.filter(p=>!BLOCKED.some(([m,c])=>m===p.material&&c.toUpperCase()===p.color.toUpperCase()));
       state.loading=false;state.error=null;render();
     }catch(err){
