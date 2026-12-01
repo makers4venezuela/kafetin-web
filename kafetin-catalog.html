@@ -791,48 +791,48 @@ function displayMaterial(key){
 }
 
 function imageFor(p){
-  /* Bicolor map: sheet color name → image filename (without path/ext) */
-  const BICOLOR_MAP={
-    /* confirmed */
-    "AZUL SEDA-FUCSIA":"AZUL FUCSIA",
-    "AZUL-NEGRO":"NEGRO AZUL",
-    "BEIGE-NEGRO":"NEGRO BEIGE",
-    "DORADO-FUCSIA":"DORADO FUCSIA",
-    "ROJO-AZUL":"AZUL ROJO",
-    "VERDE BICHE-NEGRO":"NEGRO VERDE",
-    /* added — both orderings so either sheet naming works */
-    "AZUL-MARINO":"AZUL MARINO",   "MARINO-AZUL":"AZUL MARINO",
-    "NEGRO-ROJO":"NEGRO ROJO",     "ROJO-NEGRO":"NEGRO ROJO",
-    "NEGRO-BLANCO":"NEGRO BLANCO", "BLANCO-NEGRO":"NEGRO BLANCO",
-    "NEGRO-MORADO":"NEGRO MORADO", "MORADO-NEGRO":"NEGRO MORADO",
-    "NEGRO-NARANJA":"NEGRO NARANJA","NARANJA-NEGRO":"NEGRO NARANJA",
-    "VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO",
-  };
-  if(p.material==="pla-bicolor"){
-    const name=BICOLOR_MAP[p.color.toUpperCase()];
-    return name?"FILAMENTOS/"+name+".jpg":"";
-  }
-  /* Full-path overrides (for images that don't follow PLA <COLOR>.jpg convention) */
-  const FULL_PATH_OVERRIDES={
-    "AZUL MARINO":"FILAMENTOS/AZUL MARINO.jpg",
-  };
   const colorUp=p.color.toUpperCase();
-  if(FULL_PATH_OVERRIDES[colorUp]) return FULL_PATH_OVERRIDES[colorUp];
-  /* Standard name remaps */
-  const PLA_OVERRIDES={
-    "NARANJA CHEDDAR":"NARANJA","AZUL SEDA":"AZUL SED",
-    "BLANCO MARMOL":"MARMOL","BRONCE":"OLD BRONCE",
-    "GRIS":"GRIS 2024","NEGRO CARBONO":"NEGRO",
-    "DORADO":"DORADO SILK","LITOFANIA":"BLANCO",
-  };
-  const imgName=PLA_OVERRIDES[colorUp]||colorUp;
-  if(p.material==="petg") return "FILAMENTOS/PETG "+imgName+".jpg";
-  if(p.material==="pp")   return "FILAMENTOS/PP "+imgName+".jpg";
-  /* TPU overrides — fall back to nearest PLA colour */
-  if(p.material==="tpu"){
-    const TPU_OV={"AZUL":"AZUL REY"};
-    return "FILAMENTOS/PLA "+(TPU_OV[colorUp]||imgName)+".jpg";
+
+  /* ── Bicolor: archivos nombrados "PLA BICOLOR [COLOR].jpg" ── */
+  if(p.material==="pla-bicolor"){
+    const BICOLOR_MAP={
+      "AZUL-NEGRO":"NEGRO AZUL",       "NEGRO-AZUL":"NEGRO AZUL",
+      "BEIGE-NEGRO":"NEGRO BEIGE",     "NEGRO-BEIGE":"NEGRO BEIGE",
+      "DORADO-FUCSIA":"DORADO FUCSIA", "FUCSIA-DORADO":"DORADO FUCSIA",
+      "ROJO-AZUL":"AZUL ROJO",         "AZUL-ROJO":"AZUL ROJO",
+      "VERDE BICHE-NEGRO":"NEGRO VERDE","NEGRO-VERDE":"NEGRO VERDE",
+      "NEGRO-BLANCO":"NEGRO BLANCO",   "BLANCO-NEGRO":"NEGRO BLANCO",
+      "NEGRO-MORADO":"NEGRO MORADO",   "MORADO-NEGRO":"NEGRO MORADO",
+      "NEGRO-NARANJA":"NEGRO NARANJA", "NARANJA-NEGRO":"NEGRO NARANJA",
+      "VERDE-AMARILLO":"VERDE AMARILLO","AMARILLO-VERDE":"VERDE AMARILLO",
+    };
+    const name=BICOLOR_MAP[colorUp];
+    return name?"FILAMENTOS/PLA BICOLOR "+name+".jpg":"";
   }
+
+  /* ── Remaps de nombre de color (hoja → archivo) ── */
+  const COLOR_REMAP={
+    "NARANJA CHEDDAR":"NARANJA",
+    "BLANCO MARMOL":"MARMOL",
+    "GRIS":"GRIS 2024",
+    "DORADO":"DORADO SILK",
+    "LITOFANIA":"BLANCO",
+    "AZUL SED":"AZUL SEDA",
+  };
+  const imgName=COLOR_REMAP[colorUp]||colorUp;
+
+  /* ── ABS ── */
+  if(p.material==="abs")  return "FILAMENTOS/ABS "+imgName+".jpg";
+  /* ── PETG ── */
+  if(p.material==="petg") return "FILAMENTOS/PETG "+imgName+".jpg";
+  /* ── PP ── */
+  if(p.material==="pp")   return "FILAMENTOS/PP "+imgName+".jpg";
+  /* ── TPU — fotos propias, AZUL es .png ── */
+  if(p.material==="tpu"){
+    const ext=colorUp==="AZUL"?"png":"jpg";
+    return "FILAMENTOS/TPU "+imgName+"."+ext;
+  }
+  /* ── PLA (default) ── */
   return "FILAMENTOS/PLA "+imgName+".jpg";
 }
 
