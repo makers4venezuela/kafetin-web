@@ -1090,7 +1090,8 @@ async function ctLoadProducts(){
         statusLabel:item.available!==false?'Disponible':'Agotado'
       });
     });
-    ctState.products=products;
+    const BLOCKED=[["pla-bicolor","NEGRO/AZUL SEDA"],["pla-bicolor","AZUL SEDA/NEGRO"],["pla-bicolor","NEGRO/BEIGE"],["pla-bicolor","NEGRO/MORADO"],["pla-bicolor","ROJO/AZUL SEDA"],["pla","FUCCIA"]];
+    ctState.products=products.filter(p=>!BLOCKED.some(([m,c])=>m===p.material&&c.toUpperCase()===p.color.toUpperCase()));
     ctState.loading=false;
     ctState.error=null;
     ctRender();
