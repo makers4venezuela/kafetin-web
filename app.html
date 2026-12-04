@@ -2593,9 +2593,11 @@ function guardarEditPrecio() {
   api('editarPrecio', { material: _epItem.material, color: _epItem.color, precio, costo })
     .then(r => {
       if (r.ok) {
-        // Actualizar cache local
+        // Actualizar todos los caches locales
         const cached = invCache.find(x => x.material === _epItem.material && x.color === _epItem.color);
         if (cached) { cached.precio = precio; cached.costo = costo; }
+        const filsCached = fils.find(x => x.material === _epItem.material && x.color === _epItem.color);
+        if (filsCached) { filsCached.precio = precio; filsCached.costo = costo; }
         _epItem.precio = precio; _epItem.costo = costo;
         cerrarTodosBS();
         toast('✅ Precios actualizados', 'ok');
