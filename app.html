@@ -1017,6 +1017,36 @@ input:focus,select:focus{border-color:var(--y)}
 </div>
 
 <!-- ═══════════════════════════════════════
+     FIRMA DE CONTEO — BOTTOM SHEET
+════════════════════════════════════════ -->
+<div class="bsheet" id="bs-firma-conteo" style="max-height:85vh">
+  <div class="bsheet-title">Firmar y guardar conteo</div>
+  <div class="bsheet-sub" id="bs-firma-resumen">—</div>
+
+  <div style="background:#f8f8f8;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:12px;color:var(--gray);line-height:1.6" id="bs-firma-fecha">
+    <strong style="color:var(--k)">Fecha:</strong> —
+  </div>
+
+  <div class="fg">
+    <label>Responsable del conteo *</label>
+    <input type="text" id="firma-nombre" placeholder="Ej: Seb, María, Carlos…"
+      autocomplete="off" autocorrect="off" spellcheck="false"
+      style="font-size:16px"
+      oninput="document.getElementById('firma-btn').disabled=!this.value.trim()">
+  </div>
+
+  <div class="fg">
+    <label>Nota (opcional)</label>
+    <input type="text" id="firma-nota" placeholder="Ej: Inicio de mes, después de vacaciones…" autocomplete="off">
+  </div>
+
+  <button id="firma-btn" class="btn btn-g" onclick="firmarYGuardar()" style="margin-bottom:8px" disabled>
+    ✍️ Firmar y guardar
+  </button>
+  <button class="btn btn-ghost" onclick="cerrarTodosBS()" style="font-size:14px;padding:12px">Cancelar</button>
+</div>
+
+<!-- ═══════════════════════════════════════
      SCANNER MODAL
 ════════════════════════════════════════ -->
 <div id="scanModal" class="scan-modal hidden">
@@ -2596,24 +2626,82 @@ function confirmarConteo() {
 
   if (!items.length) { toast('No hay valores ingresados', 'warn'); return; }
 
-  const btn = document.getElementById('ct-confirm-btn');
+  // Calcular resumen de diferencias
+  let sobrantes = 0, faltantes = 0, igual = 0;
+  items.forEach(item => {
+    const f = conteoData.find(x => x.material === item.material && x.color === item.color);
+    const diff = item.conteo - (f ? f.stock : 0);
+    if (diff > 0) sobrantes++;
+    else if (diff < 0) faltantes++;
+    else igual++;
+  });
+
+  const resumen = `${items.length} filamentos contados · `
+    + (sobrantes ? `+${sobrantes} sobrante${sobrantes>1?'s':''} · ` : '')
+    + (faltantes ? `${faltantes} faltante${faltantes>1?'s':''} · ` : '')
+    + `${igual} sin cambios`;
+
+  document.getElementById('bs-firma-resumen').textContent = resumen;
+  document.getElementById('bs-firma-fecha').innerHTML =
+    `<strong style="color:var(--k)">Fecha:</strong> ${new Date().toLocaleDateString('es-CO', {weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
+  document.getElementById('firma-nombre').value = '';
+  document.getElementById('firma-nota').value   = '';
+  document.getElementById('firma-btn').disabled = true;
+
+  abrirBS('bs-firma-conteo');
+  setTimeout(() => document.getElementById('firma-nombre').focus(), 300);
+}
+
+function firmarYGuardar() {
+  const nombre = document.getElementById('firma-nombre').value.trim();
+  const nota   = document.getElementById('firma-nota').value.trim();
+  if (!nombre) { toast('Escribe tu nombre para firmar', 'warn'); return; }
+
+  const items = conteoData
+    .filter(f => conteoVals[f.material + '|' + f.color] !== undefined)
+    .map(f => ({
+      material: f.material,
+      color   : f.color,
+      barcode : f.barcode,
+      conteo  : Number(conteoVals[f.material + '|' + f.color])
+    }));
+
+  const btn = document.getElementById('firma-btn');
   btn.disabled = true; btn.textContent = '⏳ Guardando…';
 
-  api('registrarConteo', { items, nota: 'Conteo físico ' + new Date().toLocaleDateString('es-CO') })
+  api('registrarConteo', {
+    items,
+    responsable: nombre,
+    nota: nota || ('Conteo físico ' + new Date().toLocaleDateString('es-CO'))
+  })
     .then(res => {
-      btn.disabled = false;
+      cerrarTodosBS();
+      btn.disabled = false; btn.textContent = '✍️ Firmar y guardar';
       if (res && res.ok) {
-        toast(`✅ ${res.msg}`, 'ok');
+        // Pantalla de confirmación
+        document.getElementById('ct-list').innerHTML = `
+          <div style="text-align:center;padding:32px 20px">
+            <div style="font-size:48px;margin-bottom:12px">✅</div>
+            <div style="font-size:18px;font-weight:900;color:var(--k);margin-bottom:6px">Conteo guardado</div>
+            <div style="font-size:13px;color:var(--gray);margin-bottom:20px">${res.msg}</div>
+            <div style="background:#f0f8f0;border-radius:12px;padding:14px;text-align:left;font-size:12px;line-height:1.8;color:var(--k)">
+              <div>📋 <strong>Sesión:</strong> ${res.sesion}</div>
+              <div>📅 <strong>Fecha:</strong> ${res.fecha}</div>
+              <div>✍️ <strong>Responsable:</strong> ${res.responsable}</div>
+              <div>📦 <strong>Filamentos:</strong> ${res.updated} actualizados</div>
+            </div>
+            <button onclick="initConteo()" class="btn btn-ghost" style="margin-top:20px;font-size:14px">Nuevo conteo</button>
+          </div>`;
+        document.getElementById('ct-footer').classList.add('hidden');
+        document.getElementById('ct-counter').textContent = '';
         conteoVals = {};
-        initConteo();
       } else {
-        btn.textContent = `GUARDAR CONTEO (${items.length})`;
         toast('Error: ' + (res && res.msg ? res.msg : 'desconocido'), 'err');
       }
     })
     .catch(() => {
-      btn.disabled = false;
-      btn.textContent = `GUARDAR CONTEO (${items.length})`;
+      cerrarTodosBS();
+      btn.disabled = false; btn.textContent = '✍️ Firmar y guardar';
       toast('Error de conexión', 'err');
     });
 }
