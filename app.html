@@ -70,7 +70,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .conteo-row.diff-eq{border-color:#ffe082;background:#fffde7}
 .conteo-input{width:64px;text-align:center;padding:8px 6px;border:2px solid var(--bdr);border-radius:10px;font-size:17px;font-weight:800;color:var(--k);background:#f9f9f9}
 .conteo-input:focus{border-color:var(--y);background:#fff;outline:none}
-.conteo-diff{font-size:12px;font-weight:800;min-width:40px;text-align:right}
+.conteo-diff{font-size:12px;font-weight:800;min-width:40px;text-align:right;color:#ccc}
 .conteo-diff.pos{color:#2e7d32}
 .conteo-diff.neg{color:#c62828}
 .conteo-diff.eq{color:#f9a825}
@@ -992,40 +992,20 @@ input:focus,select:focus{border-color:var(--y)}
     <button class="hdr-back" onclick="goTo('home')">←</button>
     <img src="./Isotipo_Mesa de trabajo 1 sin fondo.png" style="height:28px;width:auto;flex-shrink:0;position:relative;z-index:1" alt="">
     <div class="hdr-title" style="position:relative;z-index:1">CONTEO FÍSICO</div>
-    <button class="hdr-action" id="ct-confirm-btn" onclick="confirmarConteo()" style="display:none;background:var(--g);color:#fff;border-radius:10px;font-size:13px;font-weight:800;padding:6px 12px;border:none;cursor:pointer">GUARDAR</button>
+    <div id="ct-counter" style="font-size:12px;font-weight:700;color:rgba(255,255,255,.6);position:relative;z-index:1"></div>
   </div>
-  <div class="screen-body">
-
-    <!-- Info banner -->
-    <div id="ct-banner" style="background:#ede7f6;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px;color:#4a148c;font-weight:600;display:flex;align-items:center;gap:8px">
-      <span style="font-size:18px">🔢</span>
-      <span>Escribe cuántas bobinas hay físicamente. Las diferencias se resaltan en rojo o verde.</span>
-    </div>
-
-    <!-- Search -->
-    <input type="text" id="ct-search" placeholder="🔍 Filtrar filamento…"
-      oninput="filtrarConteo(this.value)"
-      style="width:100%;box-sizing:border-box;padding:12px 16px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;margin-bottom:10px;background:#fff">
-
-    <!-- Summary bar (hidden until user starts counting) -->
-    <div id="ct-summary" class="hidden" style="background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px;border:2px solid var(--bdr);display:flex;gap:16px;flex-wrap:wrap">
-      <div style="text-align:center;flex:1">
-        <div style="font-size:22px;font-weight:900;color:#2e7d32" id="ct-sum-mas">0</div>
-        <div style="font-size:11px;color:var(--gray)">Sobrantes</div>
-      </div>
-      <div style="text-align:center;flex:1">
-        <div style="font-size:22px;font-weight:900;color:#c62828" id="ct-sum-menos">0</div>
-        <div style="font-size:11px;color:var(--gray)">Faltantes</div>
-      </div>
-      <div style="text-align:center;flex:1">
-        <div style="font-size:22px;font-weight:900;color:#f9a825" id="ct-sum-igual">0</div>
-        <div style="font-size:11px;color:var(--gray)">Sin cambios</div>
-      </div>
-    </div>
+  <div class="screen-body" style="padding-bottom:100px">
 
     <!-- List -->
     <div id="ct-list"><div class="spin"></div></div>
 
+  </div>
+  <!-- Sticky save button -->
+  <div id="ct-footer" class="hidden" style="position:fixed;bottom:0;left:0;right:0;padding:12px 14px 24px;background:rgba(255,255,255,.97);border-top:1px solid var(--bdr);z-index:40">
+    <button id="ct-confirm-btn" onclick="confirmarConteo()"
+      style="width:100%;padding:16px;background:var(--g);color:#fff;border:none;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer;letter-spacing:.3px">
+      GUARDAR CONTEO
+    </button>
   </div>
 </div>
 
@@ -2465,14 +2445,12 @@ function abrirInvDetalle(item) {
 // CONTEO FÍSICO
 // ─────────────────────────────────────────────────────────────
 let conteoData = []; // [{material, color, stock, barcode}]
-let conteoVals = {}; // key -> conteo ingresado (string)
+let conteoVals = {}; // "material|color" -> número
 
 function initConteo() {
   conteoData = [];
   conteoVals = {};
-  document.getElementById('ct-search').value = '';
-  document.getElementById('ct-summary').classList.add('hidden');
-  document.getElementById('ct-confirm-btn').style.display = 'none';
+  _ctUpdateFooter();
   document.getElementById('ct-list').innerHTML = '<div class="spin"></div>';
 
   api('getFilamentos').then(data => {
@@ -2482,111 +2460,86 @@ function initConteo() {
       barcode : f.barcode || '',
       stock   : f.stock
     }));
-    renderConteo(conteoData);
+    _ctRender();
   }).catch(() => toast('Error cargando filamentos', 'err'));
 }
 
-function renderConteo(list) {
+function _ctSafeKey(key) { return key.replace(/[^a-z0-9]/gi,'_'); }
+
+function _ctRender() {
   const el = document.getElementById('ct-list');
-  if (!list || !list.length) {
+  if (!conteoData.length) {
     el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--gray);font-size:13px">Sin filamentos</div>';
     return;
   }
-  el.innerHTML = list.map((f, i) => {
+  el.innerHTML = conteoData.map(f => {
     const key    = f.material + '|' + f.color;
     const val    = conteoVals[key] !== undefined ? conteoVals[key] : '';
-    const conteo = val !== '' ? parseInt(val, 10) : null;
-    const diff   = conteo !== null ? conteo - f.stock : null;
-    let   rowCls = 'conteo-row';
-    let   diffHtml = '<span class="conteo-diff" style="color:#ccc">—</span>';
-    if (diff !== null) {
-      if (diff > 0) {
-        rowCls += ' diff-pos';
-        diffHtml = `<span class="conteo-diff pos">+${diff}</span>`;
-      } else if (diff < 0) {
-        rowCls += ' diff-neg';
-        diffHtml = `<span class="conteo-diff neg">${diff}</span>`;
-      } else {
-        rowCls += ' diff-eq';
-        diffHtml = `<span class="conteo-diff eq">✓</span>`;
-      }
-    }
-    const safeKey = key.replace(/[^a-z0-9]/gi,'_');
-    return `<div class="${rowCls}" id="ctrow_${safeKey}">
+    const sk     = _ctSafeKey(key);
+    const { rowCls, diffHtml } = _ctDiffStyle(val, f.stock);
+    return `<div class="${rowCls}" id="ctrow_${sk}">
       <div style="width:32px;height:32px;border-radius:8px;flex-shrink:0;border:2px solid rgba(0,0,0,.08);background:${invColorHex(f.color)}"></div>
       <div style="flex:1;min-width:0">
         <div style="font-weight:800;font-size:14px;color:var(--k);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.color}</div>
-        <div style="font-size:11px;color:var(--gray)">${f.material} · <span style="color:${f.stock===0?'#c62828':'var(--gray)'}">Sistema: ${f.stock} u</span></div>
+        <div style="font-size:11px;color:var(--gray)">${f.material} · <span style="color:${f.stock===0?'#c62828':'var(--gray)'}">Sistema: ${f.stock}</span></div>
       </div>
       <input type="number" inputmode="numeric" min="0"
-        class="conteo-input"
-        id="ct_${safeKey}"
-        value="${val}"
-        placeholder="${f.stock}"
-        onchange="onConteoChange('${key}', this.value)">
+        class="conteo-input" id="ct_${sk}"
+        value="${val}" placeholder="${f.stock}"
+        oninput="onConteoInput('${key}',this.value)">
       ${diffHtml}
     </div>`;
   }).join('');
 }
 
-function onConteoChange(key, val) {
-  val = val.trim();
-  if (val === '' || val === null) {
+function _ctDiffStyle(val, stock) {
+  const conteo = val !== '' && val !== null && val !== undefined ? parseInt(val, 10) : null;
+  if (conteo === null || isNaN(conteo)) {
+    return { rowCls: 'conteo-row', diffHtml: '<span class="conteo-diff">—</span>' };
+  }
+  const diff = conteo - stock;
+  if (diff > 0)  return { rowCls: 'conteo-row diff-pos', diffHtml: `<span class="conteo-diff pos">+${diff}</span>` };
+  if (diff < 0)  return { rowCls: 'conteo-row diff-neg', diffHtml: `<span class="conteo-diff neg">${diff}</span>` };
+  return           { rowCls: 'conteo-row diff-eq',  diffHtml: '<span class="conteo-diff eq">✓</span>' };
+}
+
+function onConteoInput(key, val) {
+  val = (val || '').toString().trim();
+  if (val === '') {
     delete conteoVals[key];
   } else {
     const n = parseInt(val, 10);
     if (!isNaN(n) && n >= 0) conteoVals[key] = n;
   }
-  updateConteoSummary();
-  // Update just this row's styling without full re-render
+
+  // Update this row's styling in-place
   const f = conteoData.find(x => (x.material + '|' + x.color) === key);
-  if (!f) return;
-  const safeKey = key.replace(/[^a-z0-9]/gi,'_');
-  const row  = document.getElementById('ctrow_' + safeKey);
-  const diff_el = row ? row.querySelector('.conteo-diff') : null;
-  if (!row) return;
-  const conteo = val !== '' ? parseInt(val, 10) : null;
-  const diff   = conteo !== null && !isNaN(conteo) ? conteo - f.stock : null;
-  row.className = 'conteo-row';
-  if (diff !== null) {
-    if (diff > 0)      { row.classList.add('diff-pos'); if(diff_el){diff_el.textContent='+'+diff;diff_el.className='conteo-diff pos';} }
-    else if (diff < 0) { row.classList.add('diff-neg'); if(diff_el){diff_el.textContent=diff;diff_el.className='conteo-diff neg';} }
-    else               { row.classList.add('diff-eq');  if(diff_el){diff_el.textContent='✓';diff_el.className='conteo-diff eq';} }
-  } else {
-    if(diff_el){diff_el.textContent='—';diff_el.className='conteo-diff';diff_el.style.color='#ccc';}
+  if (f) {
+    const sk  = _ctSafeKey(key);
+    const row = document.getElementById('ctrow_' + sk);
+    if (row) {
+      const { rowCls, diffHtml } = _ctDiffStyle(conteoVals[key] !== undefined ? conteoVals[key] : '', f.stock);
+      row.className = rowCls;
+      const dEl = row.querySelector('.conteo-diff');
+      if (dEl) dEl.outerHTML = diffHtml;
+    }
   }
+
+  _ctUpdateFooter();
 }
 
-function updateConteoSummary() {
-  let mas=0, menos=0, igual=0;
-  conteoData.forEach(f => {
-    const key = f.material + '|' + f.color;
-    const v   = conteoVals[key];
-    if (v === undefined) return;
-    const diff = Number(v) - f.stock;
-    if (diff > 0) mas++;
-    else if (diff < 0) menos++;
-    else igual++;
-  });
-  const total = mas + menos + igual;
-  document.getElementById('ct-sum-mas').textContent   = mas;
-  document.getElementById('ct-sum-menos').textContent = menos;
-  document.getElementById('ct-sum-igual').textContent = igual;
-  if (total > 0) {
-    document.getElementById('ct-summary').classList.remove('hidden');
-    document.getElementById('ct-confirm-btn').style.display = '';
+function _ctUpdateFooter() {
+  const count  = Object.keys(conteoVals).length;
+  const footer = document.getElementById('ct-footer');
+  const ctr    = document.getElementById('ct-counter');
+  if (count > 0) {
+    footer.classList.remove('hidden');
+    document.getElementById('ct-confirm-btn').textContent = `GUARDAR CONTEO (${count})`;
+    if (ctr) ctr.textContent = `${count} contados`;
   } else {
-    document.getElementById('ct-summary').classList.add('hidden');
-    document.getElementById('ct-confirm-btn').style.display = 'none';
+    footer.classList.add('hidden');
+    if (ctr) ctr.textContent = '';
   }
-}
-
-function filtrarConteo(q) {
-  const qLow = (q || '').toLowerCase().trim();
-  const list  = qLow
-    ? conteoData.filter(f => (f.material + ' ' + f.color).toLowerCase().includes(qLow))
-    : conteoData;
-  renderConteo(list);
 }
 
 function confirmarConteo() {
@@ -2602,22 +2555,23 @@ function confirmarConteo() {
   if (!items.length) { toast('No hay valores ingresados', 'warn'); return; }
 
   const btn = document.getElementById('ct-confirm-btn');
-  btn.disabled = true; btn.textContent = '⏳';
+  btn.disabled = true; btn.textContent = '⏳ Guardando…';
 
   api('registrarConteo', { items, nota: 'Conteo físico ' + new Date().toLocaleDateString('es-CO') })
     .then(res => {
-      btn.disabled = false; btn.textContent = 'GUARDAR';
+      btn.disabled = false;
       if (res && res.ok) {
         toast(`✅ ${res.msg}`, 'ok');
-        // Reset and reload
         conteoVals = {};
         initConteo();
       } else {
+        btn.textContent = `GUARDAR CONTEO (${items.length})`;
         toast('Error: ' + (res && res.msg ? res.msg : 'desconocido'), 'err');
       }
     })
     .catch(() => {
-      btn.disabled = false; btn.textContent = 'GUARDAR';
+      btn.disabled = false;
+      btn.textContent = `GUARDAR CONTEO (${items.length})`;
       toast('Error de conexión', 'err');
     });
 }
