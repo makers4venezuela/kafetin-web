@@ -63,17 +63,24 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .hc.ctc .hc-label{color:#fff;font-size:17px}
 .hc.ctc .hc-sub{color:rgba(255,255,255,.7)}
 .hc.ctc .hc-icon{font-size:32px}
-/* ── Conteo ── */
-.conteo-row{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border:2px solid var(--bdr);display:block;transition:.15s}
-.conteo-row.diff-pos{border-color:#a5d6a7;background:#f1f8f1}
-.conteo-row.diff-neg{border-color:#ef9a9a;background:#fff5f5}
-.conteo-row.diff-eq{border-color:#ffe082;background:#fffde7}
-.conteo-input{width:64px!important;flex-shrink:0;text-align:center;padding:8px 6px;border:2px solid var(--bdr);border-radius:10px;font-size:17px;font-weight:800;color:var(--k);background:#f9f9f9}
-.conteo-input:focus{border-color:var(--y);background:#fff;outline:none}
-.conteo-diff{font-size:12px;font-weight:800;min-width:40px;text-align:right;color:#ccc}
-.conteo-diff.pos{color:#2e7d32}
-.conteo-diff.neg{color:#c62828}
-.conteo-diff.eq{color:#f9a825}
+/* ── Conteo tabla ── */
+.ct-table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;border:1.5px solid var(--bdr)}
+.ct-thead th{background:#1a1a1a;color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px;padding:9px 10px;text-align:left}
+.ct-thead th.num{text-align:center}
+.ct-group-hdr td{background:#f0f2f5;color:var(--gray);font-size:11px;font-weight:800;letter-spacing:.8px;padding:6px 10px;text-transform:uppercase;border-top:1px solid #e0e0e0}
+.ct-tr{border-bottom:1px solid #f0f0f0;transition:background .1s}
+.ct-tr.diff-pos{background:#f1f8f1}
+.ct-tr.diff-neg{background:#fff5f5}
+.ct-tr.diff-eq{background:#fffde7}
+.ct-td-name{padding:9px 10px;vertical-align:middle}
+.ct-name{font-weight:700;font-size:13px;color:var(--k);line-height:1.3}
+.ct-td-num{text-align:center;padding:9px 6px;vertical-align:middle;font-size:13px;font-weight:700;color:var(--gray);white-space:nowrap}
+.ct-td-diff{text-align:center;padding:9px 8px;vertical-align:middle;font-size:12px;font-weight:800;white-space:nowrap;color:#ccc;min-width:32px}
+.ct-td-diff.pos{color:#2e7d32}
+.ct-td-diff.neg{color:#c62828}
+.ct-td-diff.eq{color:#f9a825}
+.ct-inp{width:52px!important;text-align:center;padding:6px 4px;border:2px solid var(--bdr);border-radius:8px;font-size:16px;font-weight:800;color:var(--k);background:#f9f9f9;display:block;margin:0 auto}
+.ct-inp:focus{border-color:var(--y);background:#fff;outline:none}
 /* Inventario */
 .inv-chip{padding:6px 14px;border-radius:20px;border:2px solid var(--bdr);background:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;color:var(--gray);transition:.15s}
 .inv-chip.active{background:var(--g);border-color:var(--g);color:#fff}
@@ -2472,42 +2479,76 @@ function _ctRender() {
     el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--gray);font-size:13px">Sin filamentos</div>';
     return;
   }
-  el.innerHTML = conteoData.map(f => {
-    const key = f.material + '|' + f.color;
-    const val = conteoVals[key] !== undefined ? conteoVals[key] : '';
-    const sk  = _ctSafeKey(key);
-    const { rowCls, diffHtml } = _ctDiffStyle(val, f.stock);
-    const stockColor = f.stock === 0 ? '#c62828' : 'var(--gray)';
-    return `<div class="${rowCls}" id="ctrow_${sk}">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <div style="width:28px;height:28px;border-radius:7px;flex-shrink:0;border:2px solid rgba(0,0,0,.08);background:${invColorHex(f.color)}"></div>
-        <div style="font-weight:800;font-size:15px;color:var(--k);line-height:1.2">${f.color}</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <div style="flex:1;font-size:11px;color:var(--gray)">${f.material} · <span style="color:${stockColor}">Sistema: ${f.stock}</span></div>
-        <input type="text" inputmode="numeric" pattern="[0-9]*"
-          class="conteo-input" id="ct_${sk}"
-          value="${val}" placeholder="${f.stock}"
-          oninput="onConteoInput('${key}',this.value)">
-        ${diffHtml}
-      </div>
-    </div>`;
-  }).join('');
+
+  // Agrupar por material
+  const groups = {};
+  conteoData.forEach(f => {
+    if (!groups[f.material]) groups[f.material] = [];
+    groups[f.material].push(f);
+  });
+
+  let html = `<table class="ct-table">
+    <thead class="ct-thead"><tr>
+      <th>Color</th>
+      <th class="num">Sis.</th>
+      <th class="num">Conteo</th>
+      <th class="num">Dif.</th>
+    </tr></thead><tbody>`;
+
+  Object.keys(groups).sort().forEach(mat => {
+    html += `<tr class="ct-group-hdr"><td colspan="4">${mat}</td></tr>`;
+    groups[mat].forEach(f => {
+      const key  = f.material + '|' + f.color;
+      const val  = conteoVals[key] !== undefined ? conteoVals[key] : '';
+      const sk   = _ctSafeKey(key);
+      const { trCls, diffCell } = _ctDiffStyle(val, f.stock);
+      const stockTxt = f.stock === 0
+        ? `<span style="color:#c62828;font-weight:900">${f.stock}</span>`
+        : f.stock;
+      html += `<tr class="ct-tr${trCls}" id="ctrow_${sk}">
+        <td class="ct-td-name">
+          <div style="display:flex;align-items:center;gap:7px">
+            <div style="width:12px;height:12px;border-radius:3px;flex-shrink:0;background:${invColorHex(f.color)};border:1px solid rgba(0,0,0,.12)"></div>
+            <span class="ct-name">${f.color}</span>
+          </div>
+        </td>
+        <td class="ct-td-num">${stockTxt}</td>
+        <td class="ct-td-num">
+          <input type="text" inputmode="numeric" pattern="[0-9]*"
+            class="ct-inp" id="ct_${sk}"
+            style="width:52px!important"
+            value="${val}" placeholder="—"
+            oninput="onConteoInput('${key}',this.value)">
+        </td>
+        <td class="ct-td-diff${diffCell.cls}" id="ctdiff_${sk}">${diffCell.txt}</td>
+      </tr>`;
+    });
+  });
+
+  html += '</tbody></table>';
+  el.innerHTML = html;
 }
 
 function _ctDiffStyle(val, stock) {
-  const conteo = val !== '' && val !== null && val !== undefined ? parseInt(val, 10) : null;
-  if (conteo === null || isNaN(conteo)) {
-    return { rowCls: 'conteo-row', diffHtml: '<span class="conteo-diff">—</span>' };
+  const v = val !== '' && val !== null && val !== undefined ? parseInt(val, 10) : null;
+  if (v === null || isNaN(v)) {
+    return { trCls: '', diffCell: { cls: '', txt: '—' } };
   }
-  const diff = conteo - stock;
-  if (diff > 0)  return { rowCls: 'conteo-row diff-pos', diffHtml: `<span class="conteo-diff pos">+${diff}</span>` };
-  if (diff < 0)  return { rowCls: 'conteo-row diff-neg', diffHtml: `<span class="conteo-diff neg">${diff}</span>` };
-  return           { rowCls: 'conteo-row diff-eq',  diffHtml: '<span class="conteo-diff eq">✓</span>' };
+  const diff = v - stock;
+  if (diff > 0)  return { trCls: ' diff-pos', diffCell: { cls: ' pos', txt: '+' + diff } };
+  if (diff < 0)  return { trCls: ' diff-neg', diffCell: { cls: ' neg', txt: String(diff) } };
+  return           { trCls: ' diff-eq',  diffCell: { cls: ' eq',  txt: '✓' } };
 }
 
 function onConteoInput(key, val) {
   val = (val || '').toString().trim();
+  // Solo aceptar dígitos
+  val = val.replace(/[^0-9]/g, '');
+  // Sync back to input in case we stripped chars
+  const sk  = _ctSafeKey(key);
+  const inp = document.getElementById('ct_' + sk);
+  if (inp && inp.value !== val) inp.value = val;
+
   if (val === '') {
     delete conteoVals[key];
   } else {
@@ -2515,17 +2556,15 @@ function onConteoInput(key, val) {
     if (!isNaN(n) && n >= 0) conteoVals[key] = n;
   }
 
-  // Update this row's styling in-place
+  // Update row class and diff cell in-place
   const f = conteoData.find(x => (x.material + '|' + x.color) === key);
   if (f) {
-    const sk  = _ctSafeKey(key);
-    const row = document.getElementById('ctrow_' + sk);
-    if (row) {
-      const { rowCls, diffHtml } = _ctDiffStyle(conteoVals[key] !== undefined ? conteoVals[key] : '', f.stock);
-      row.className = rowCls;
-      const dEl = row.querySelector('.conteo-diff');
-      if (dEl) dEl.outerHTML = diffHtml;
-    }
+    const row      = document.getElementById('ctrow_' + sk);
+    const diffCell = document.getElementById('ctdiff_' + sk);
+    const curVal   = conteoVals[key] !== undefined ? conteoVals[key] : '';
+    const { trCls, diffCell: dc } = _ctDiffStyle(curVal, f.stock);
+    if (row) row.className = 'ct-tr' + trCls;
+    if (diffCell) { diffCell.className = 'ct-td-diff' + dc.cls; diffCell.textContent = dc.txt; }
   }
 
   _ctUpdateFooter();
