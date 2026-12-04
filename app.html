@@ -64,7 +64,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .hc.ctc .hc-sub{color:rgba(255,255,255,.7)}
 .hc.ctc .hc-icon{font-size:32px}
 /* ── Conteo ── */
-.conteo-row{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border:2px solid var(--bdr);display:flex;align-items:center;gap:10px;transition:.15s}
+.conteo-row{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border:2px solid var(--bdr);display:block;transition:.15s}
 .conteo-row.diff-pos{border-color:#a5d6a7;background:#f1f8f1}
 .conteo-row.diff-neg{border-color:#ef9a9a;background:#fff5f5}
 .conteo-row.diff-eq{border-color:#ffe082;background:#fffde7}
@@ -2473,21 +2473,24 @@ function _ctRender() {
     return;
   }
   el.innerHTML = conteoData.map(f => {
-    const key    = f.material + '|' + f.color;
-    const val    = conteoVals[key] !== undefined ? conteoVals[key] : '';
-    const sk     = _ctSafeKey(key);
+    const key = f.material + '|' + f.color;
+    const val = conteoVals[key] !== undefined ? conteoVals[key] : '';
+    const sk  = _ctSafeKey(key);
     const { rowCls, diffHtml } = _ctDiffStyle(val, f.stock);
+    const stockColor = f.stock === 0 ? '#c62828' : 'var(--gray)';
     return `<div class="${rowCls}" id="ctrow_${sk}">
-      <div style="width:32px;height:32px;border-radius:8px;flex-shrink:0;border:2px solid rgba(0,0,0,.08);background:${invColorHex(f.color)}"></div>
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:800;font-size:14px;color:var(--k);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.color}</div>
-        <div style="font-size:11px;color:var(--gray)">${f.material} · <span style="color:${f.stock===0?'#c62828':'var(--gray)'}">Sistema: ${f.stock}</span></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <div style="width:28px;height:28px;border-radius:7px;flex-shrink:0;border:2px solid rgba(0,0,0,.08);background:${invColorHex(f.color)}"></div>
+        <div style="font-weight:800;font-size:15px;color:var(--k);line-height:1.2">${f.color}</div>
       </div>
-      <input type="number" inputmode="numeric" min="0"
-        class="conteo-input" id="ct_${sk}"
-        value="${val}" placeholder="${f.stock}"
-        oninput="onConteoInput('${key}',this.value)">
-      ${diffHtml}
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1;font-size:11px;color:var(--gray)">${f.material} · <span style="color:${stockColor}">Sistema: ${f.stock}</span></div>
+        <input type="number" inputmode="numeric" min="0"
+          class="conteo-input" id="ct_${sk}"
+          value="${val}" placeholder="${f.stock}"
+          oninput="onConteoInput('${key}',this.value)">
+        ${diffHtml}
+      </div>
     </div>`;
   }).join('');
 }
