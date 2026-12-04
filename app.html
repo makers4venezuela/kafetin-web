@@ -63,6 +63,32 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .hc.ctc .hc-label{color:#fff;font-size:17px}
 .hc.ctc .hc-sub{color:rgba(255,255,255,.7)}
 .hc.ctc .hc-icon{font-size:32px}
+.hc.kdc{grid-column:1/-1;flex-direction:row;justify-content:center;gap:14px;padding:18px 20px;background:linear-gradient(135deg,#004d40,#00695c);color:#fff}
+.hc.kdc .hc-label{color:#fff;font-size:17px}
+.hc.kdc .hc-sub{color:rgba(255,255,255,.7)}
+.hc.kdc .hc-icon{font-size:32px}
+/* ── Kardex ── */
+.kd-chips{display:flex;gap:8px;padding:12px 14px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.kd-chip{flex-shrink:0;padding:7px 14px;border-radius:20px;border:1.5px solid var(--bdr);background:#fff;font-size:12px;font-weight:700;color:var(--gray);cursor:pointer;transition:all .15s}
+.kd-chip.active{background:var(--k);color:#fff;border-color:var(--k)}
+.kd-chip.active.ventas{background:#e65100;border-color:#e65100}
+.kd-chip.active.compras{background:#2e7d32;border-color:#2e7d32}
+.kd-chip.active.ajustes{background:#1565c0;border-color:#1565c0}
+.kd-search{margin:0 14px 10px;padding:10px 14px;border:1.5px solid var(--bdr);border-radius:10px;width:calc(100% - 28px);font-size:14px;box-sizing:border-box}
+.kd-item{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;padding:11px 14px;border-bottom:1px solid #f0f0f0;align-items:center}
+.kd-item:last-child{border-bottom:none}
+.kd-date{grid-column:1;font-size:11px;color:var(--gray);white-space:nowrap}
+.kd-fil{grid-column:2;font-size:13px;font-weight:700;color:var(--k)}
+.kd-delta{grid-column:3;font-size:14px;font-weight:900;text-align:right;white-space:nowrap}
+.kd-delta.pos{color:#2e7d32}
+.kd-delta.neg{color:#c62828}
+.kd-delta.adj{color:#1565c0}
+.kd-ref{grid-column:2/-1;font-size:11px;color:var(--gray)}
+.kd-badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.4px;padding:2px 7px;border-radius:10px;text-transform:uppercase}
+.kd-badge.ventas{background:#fff3e0;color:#e65100}
+.kd-badge.compras{background:#e8f5e9;color:#2e7d32}
+.kd-badge.ajustes{background:#e3f2fd;color:#1565c0}
+.kd-empty{text-align:center;padding:40px 20px;color:var(--gray);font-size:14px}
 /* ── Conteo tabla ── */
 .ct-table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;border:1.5px solid var(--bdr)}
 .ct-thead th{background:#1a1a1a;color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px;padding:9px 10px;text-align:left}
@@ -353,6 +379,13 @@ input:focus,select:focus{border-color:var(--y)}
         <div>
           <div class="hc-label">CONTEO</div>
           <div class="hc-sub">Inventario físico</div>
+        </div>
+      </button>
+      <button class="hc kdc" onclick="goTo('kardex')">
+        <span class="hc-icon">📒</span>
+        <div>
+          <div class="hc-label">KARDEX</div>
+          <div class="hc-sub">Libro de movimientos</div>
         </div>
       </button>
       <button class="hc ivc" onclick="goTo('inventario')">
@@ -994,6 +1027,34 @@ input:focus,select:focus{border-color:var(--y)}
 <!-- ═══════════════════════════════════════
      CONTEO SCREEN
 ════════════════════════════════════════ -->
+<!-- ══════════════════════════════════════════════════════════
+     KARDEX SCREEN
+════════════════════════════════════════════════════════════ -->
+<div id="s-kardex" class="hidden screen">
+  <div class="hdr">
+    <button class="hdr-back" onclick="goTo('home')">←</button>
+    <img src="./Isotipo_Mesa de trabajo 1 sin fondo.png" style="height:28px;width:auto;flex-shrink:0;position:relative;z-index:1" alt="">
+    <div class="hdr-title" style="position:relative;z-index:1">KARDEX</div>
+    <button id="kd-sheet-btn" onclick="generarKardexSheet()"
+      style="font-size:12px;font-weight:800;background:rgba(255,255,255,.15);border:none;border-radius:10px;padding:7px 12px;color:#fff;cursor:pointer;position:relative;z-index:1;white-space:nowrap">
+      📊 Sheet
+    </button>
+  </div>
+  <div class="screen-body" style="padding-bottom:30px">
+    <!-- Filter chips -->
+    <div class="kd-chips">
+      <button class="kd-chip active" data-tipo="" onclick="kdFilter(this,'')">Todos</button>
+      <button class="kd-chip compras" data-tipo="compras" onclick="kdFilter(this,'compras')">📦 Entradas</button>
+      <button class="kd-chip ventas"  data-tipo="ventas"  onclick="kdFilter(this,'ventas')">🛒 Salidas</button>
+      <button class="kd-chip ajustes" data-tipo="ajustes" onclick="kdFilter(this,'ajustes')">🔢 Ajustes</button>
+    </div>
+    <!-- Search -->
+    <input type="search" id="kd-search" class="kd-search" placeholder="Buscar por material o color…" oninput="kdSearch(this.value)">
+    <!-- List -->
+    <div id="kd-list"><div class="spin" style="margin:40px auto"></div></div>
+  </div>
+</div>
+
 <div id="s-conteo" class="hidden screen">
   <div class="hdr">
     <button class="hdr-back" onclick="goTo('home')">←</button>
@@ -1157,7 +1218,7 @@ const BC_FORMATS = ['code_128','code_39','ean_13','ean_8','upc_a','upc_e','itf',
 // NAVIGATION
 // ─────────────────────────────────────────────────────────────
 function goTo(screen) {
-  ['home','vender','comprar','reportes','clientes','ordenes','inventario','conteo'].forEach(s => {
+  ['home','vender','comprar','reportes','clientes','ordenes','inventario','conteo','kardex'].forEach(s => {
     document.getElementById('s-' + s).classList.toggle('hidden', s !== screen);
   });
   if (screen === 'home')      loadHome();
@@ -1168,6 +1229,7 @@ function goTo(screen) {
   if (screen === 'ordenes')    loadOrdenes();
   if (screen === 'inventario') loadInventario();
   if (screen === 'conteo')     initConteo();
+  if (screen === 'kardex')     initKardex();
   window.scrollTo(0, 0);
 }
 
@@ -2480,6 +2542,78 @@ function abrirInvDetalle(item) {
 
 // ─────────────────────────────────────────────────────────────
 // CONTEO FÍSICO
+// ─────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// KARDEX
+// ─────────────────────────────────────────────────────────────
+let kdAllMovs  = [];   // todos los movimientos cargados
+let kdTipoFilt = '';   // filtro activo: '' | 'ventas' | 'compras' | 'ajustes'
+let kdTextFilt = '';   // filtro de texto libre
+
+function initKardex() {
+  kdAllMovs = []; kdTipoFilt = ''; kdTextFilt = '';
+  document.getElementById('kd-search').value = '';
+  // Resetear chips
+  document.querySelectorAll('.kd-chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.tipo === '');
+  });
+  document.getElementById('kd-list').innerHTML = '<div class="spin" style="margin:40px auto"></div>';
+  api('getMovimientos', { limite: 500 })
+    .then(data => { kdAllMovs = data.movimientos || []; _kdRender(); })
+    .catch(() => toast('Error cargando movimientos', 'err'));
+}
+
+function _kdRender() {
+  const q = kdTextFilt.toLowerCase().trim();
+  let items = kdAllMovs;
+  if (kdTipoFilt) items = items.filter(m => m.tipo === kdTipoFilt);
+  if (q) items = items.filter(m =>
+    m.material.toLowerCase().includes(q) || m.color.toLowerCase().includes(q) || m.ref.toLowerCase().includes(q)
+  );
+
+  const list = document.getElementById('kd-list');
+  if (!items.length) {
+    list.innerHTML = '<div class="kd-empty">Sin movimientos para este filtro</div>';
+    return;
+  }
+
+  list.innerHTML = items.map(m => {
+    const dSign   = m.delta > 0 ? '+' : '';
+    const dCls    = m.tipo === 'compras' ? 'pos' : m.tipo === 'ventas' ? 'neg' : 'adj';
+    const dVal    = dSign + m.delta;
+    return `<div class="kd-item">
+      <div class="kd-date">${m.fecha.slice(0,10)}</div>
+      <div class="kd-fil">${m.material} · ${m.color}</div>
+      <div class="kd-delta ${dCls}">${dVal}</div>
+      <div class="kd-ref"><span class="kd-badge ${m.tipo}">${m.tipoLabel}</span> ${m.ref}</div>
+    </div>`;
+  }).join('');
+}
+
+function kdFilter(el, tipo) {
+  kdTipoFilt = tipo;
+  document.querySelectorAll('.kd-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  _kdRender();
+}
+
+function kdSearch(val) {
+  kdTextFilt = val;
+  _kdRender();
+}
+
+function generarKardexSheet() {
+  const btn = document.getElementById('kd-sheet-btn');
+  btn.disabled = true; btn.textContent = '⏳ Generando…';
+  api('generarKardex')
+    .then(r => {
+      btn.disabled = false; btn.textContent = '📊 Sheet';
+      if (r.ok) toast('✅ ' + r.msg, 'ok');
+      else toast('Error: ' + r.msg, 'err');
+    })
+    .catch(() => { btn.disabled = false; btn.textContent = '📊 Sheet'; toast('Error generando Kardex', 'err'); });
+}
+
 // ─────────────────────────────────────────────────────────────
 let conteoData = []; // [{material, color, stock, barcode}]
 let conteoVals = {}; // "material|color" -> número
