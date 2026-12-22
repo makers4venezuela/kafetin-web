@@ -1,0 +1,19 @@
+# Kafetin
+
+> Kafetin es un negocio en Medellín, Colombia, que vende impresoras 3D de la marca Bambu Lab (varios modelos), filamentos y repuestos, y ofrece impresión 3D a demanda para empresas. Envíos a toda Colombia o recogida en Medellín.
+
+Kafetin es un comercio independiente. Bambu Lab es una marca de sus respectivos titulares.
+
+## Qué ofrece
+- Venta de impresoras 3D Bambu Lab en Medellín y envíos a toda Colombia, con asesoría para elegir el modelo según uso y presupuesto.
+- Filamentos para impresión 3D (PLA, PETG, ABS, TPU, bicolor) y repuestos.
+- Impresión 3D a demanda: prototipos, lotes pequeños, diseño CAD y asesoría técnica, sin mínimos de cantidad.
+
+## Contacto
+- WhatsApp: +57 315 542 5240 (https://wa.me/573155425240)
+- Instagram: https://www.instagram.com/kafetin.co/
+- Ciudad: Medellín, Antioquia, Colombia
+
+## Páginas
+- [Inicio: impresoras 3D, servicios y preguntas frecuentes](https://kafetin.co/)
+- [Zona maker: catálogo de filamentos y repuestos](https://kafetin.co/kafetin-makers.html)
