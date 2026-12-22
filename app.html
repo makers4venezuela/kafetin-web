@@ -1219,6 +1219,41 @@ input:focus,select:focus{border-color:var(--y)}
   <button class="btn btn-ghost" onclick="cerrarNuevoCli()" style="font-size:14px;padding:12px">Cancelar</button>
 </div>
 
+<!-- ═══ DETALLE DE CLIENTE ═══ -->
+<div class="bsheet" id="bs-cli-detalle" style="max-height:90vh;overflow-y:auto">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:4px">
+    <div style="min-width:0">
+      <div class="bsheet-title" style="margin-bottom:2px" id="cd-nombre">—</div>
+      <div style="font-size:12px;color:var(--gray)" id="cd-empresa"></div>
+    </div>
+    <button onclick="abrirEditarCliente()" style="flex-shrink:0;background:#f5f5f5;border:1.5px solid var(--bdr);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:800;color:var(--k);cursor:pointer">✏️ Editar</button>
+  </div>
+  <div id="cd-info" style="background:#f8f8f8;border-radius:12px;padding:12px 14px;margin:12px 0;font-size:13px;line-height:1.8"></div>
+  <div id="cd-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px"></div>
+  <div style="font-size:11px;font-weight:700;color:var(--gray);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">Órdenes del cliente</div>
+  <div id="cd-ordenes" style="margin-bottom:12px"></div>
+  <button class="btn btn-ghost" onclick="cerrarTodosBS()" style="font-size:14px;padding:12px">Cerrar</button>
+</div>
+
+<!-- ═══ EDITAR CLIENTE ═══ -->
+<div class="bsheet" id="bs-edit-cli" style="max-height:90vh;overflow-y:auto">
+  <div class="bsheet-title">Editar cliente</div>
+  <div class="bsheet-sub">Nombre y teléfono son obligatorios</div>
+  <div class="r2">
+    <div class="fg"><label>Nombre *</label><input type="text" id="ec-nombre" autocomplete="off"></div>
+    <div class="fg"><label>Teléfono *</label><input type="tel" id="ec-tel"></div>
+  </div>
+  <div class="fg"><label>Cédula</label><input type="text" id="ec-cedula" inputmode="numeric" autocomplete="off"></div>
+  <div class="fg"><label>Empresa (opcional)</label><input type="text" id="ec-empresa" autocomplete="off"></div>
+  <div class="fg"><label>Correo</label><input type="email" id="ec-correo"></div>
+  <div class="r2">
+    <div class="fg"><label>Ciudad</label><input type="text" id="ec-ciudad"></div>
+    <div class="fg"><label>Dirección</label><input type="text" id="ec-dir"></div>
+  </div>
+  <button class="btn btn-g" onclick="guardarEdicionCliente()" style="margin-bottom:8px">💾 Guardar cambios</button>
+  <button class="btn btn-ghost" onclick="cerrarTodosBS();abrirCliDetalle(cdActual)" style="font-size:14px;padding:12px">Cancelar</button>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -2062,11 +2097,103 @@ function loadClientes() {
 function renderCliList(data) {
   const el = document.getElementById('cli-list-main');
   if (!data.length) { el.innerHTML = '<div style="text-align:center;padding:24px;color:var(--gray);font-size:13px">Sin clientes aún</div>'; return; }
-  el.innerHTML = data.map(c => `<div class="cli-card">
+  el.innerHTML = data.map((c, i) => `<div class="cli-card" style="cursor:pointer" onclick="abrirCliDetalle(${i})">
     <div class="cli-card-name">${c.nombre}${c.empresa?` <span style="font-size:11px;font-weight:600;background:var(--g);color:#fff;border-radius:6px;padding:1px 6px;vertical-align:middle">${c.empresa}</span>`:''}</div>
     <div class="cli-card-detail">📞 ${c.telefono}${c.correo?' · '+c.correo:''}${c.ciudad?' · '+c.ciudad:''}</div>
     ${c.direccion?`<div class="cli-card-detail" style="margin-top:2px">📍 ${c.direccion}</div>`:''}
   </div>`).join('');
+}
+
+let cdActual = -1;
+function _cdDigits(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+
+function _cdOrdenesDe(c) {
+  const tel = _cdDigits(c.telefono), nom = (c.nombre || '').trim().toLowerCase();
+  return ordenesCache.filter(o =>
+    (tel && _cdDigits(o.clienteTelefono) === tel) ||
+    (nom && (o.clienteNombre || '').trim().toLowerCase() === nom));
+}
+
+function abrirCliDetalle(i) {
+  const c = clientes[i];
+  if (!c) return;
+  cdActual = i;
+  document.getElementById('cd-nombre').textContent  = c.nombre;
+  document.getElementById('cd-empresa').textContent = c.empresa || '';
+  const fila = (ico, v) => v ? `<div>${ico} ${_repEsc(v)}</div>` : '';
+  document.getElementById('cd-info').innerHTML =
+    fila('📞', c.telefono) + fila('🪪', c.cedula ? 'CC ' + c.cedula : '') + fila('✉️', c.correo) +
+    fila('🏙️', c.ciudad) + fila('📍', c.direccion) + fila('🗓️', c.registrado ? 'Cliente desde ' + c.registrado : '');
+  document.getElementById('cd-stats').innerHTML = '';
+  document.getElementById('cd-ordenes').innerHTML = '<div class="spin"></div>';
+  abrirBS('bs-cli-detalle');
+  const pintar = () => {
+    if (cdActual !== i) return;
+    const ords = _cdOrdenesDe(c);
+    const total = ords.reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const fiado = ords.filter(o => o.pagado === 'No').reduce((s, o) => s + (Number(o.total) || 0), 0);
+    document.getElementById('cd-stats').innerHTML = `
+      <div class="metric"><div class="metric-val">${ords.length}</div><div class="metric-lbl">Órdenes</div></div>
+      <div class="metric"><div class="metric-val">${copk(total)}</div><div class="metric-lbl">Comprado</div></div>
+      <div class="metric"${fiado ? ' style="border-color:#ef9a9a;background:#fff5f5"' : ''}><div class="metric-val"${fiado ? ' style="color:#c62828"' : ''}>${copk(fiado)}</div><div class="metric-lbl">Por cobrar</div></div>`;
+    document.getElementById('cd-ordenes').innerHTML = ords.length
+      ? ords.map(o => {
+          const k = '_cdo_' + o.orden.replace(/[^a-z0-9]/gi, '_');
+          window[k] = o;
+          const fi = o.pagado === 'No';
+          return `<div onclick="cerrarTodosBS();abrirOrdenDetalle(window['${k}'])" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bdr);cursor:pointer;font-size:13px">
+            <div><b>${_repEsc(o.orden)}</b> ${fi ? '<span style="color:#e65100;font-size:10px;font-weight:800">FIADO</span>' : ''}<div style="font-size:11px;color:var(--gray)">${_repEsc(o.fecha)}</div></div>
+            <div style="font-weight:800;color:var(--gd)">${cop(o.total)}</div></div>`;
+        }).join('')
+      : '<div style="font-size:12px;color:var(--gray);padding:6px 0">Sin órdenes registradas</div>';
+  };
+  if (ordenesCache.length) pintar();
+  else api('getOrdenes').then(d => { ordenesCache = d; pintar(); }).catch(() => {
+    document.getElementById('cd-ordenes').innerHTML = '<div style="font-size:12px;color:var(--r)">No se pudieron cargar las órdenes</div>';
+  });
+}
+
+function abrirEditarCliente() {
+  const c = clientes[cdActual];
+  if (!c) return;
+  document.getElementById('ec-nombre').value  = c.nombre    || '';
+  document.getElementById('ec-tel').value     = c.telefono  || '';
+  document.getElementById('ec-cedula').value  = c.cedula    || '';
+  document.getElementById('ec-empresa').value = c.empresa   || '';
+  document.getElementById('ec-correo').value  = c.correo    || '';
+  document.getElementById('ec-ciudad').value  = c.ciudad    || '';
+  document.getElementById('ec-dir').value     = c.direccion || '';
+  cerrarTodosBS();
+  abrirBS('bs-edit-cli');
+}
+
+function guardarEdicionCliente() {
+  const c = clientes[cdActual];
+  if (!c) return;
+  const d = {
+    row: c.row, telOriginal: c.telefono,
+    nombre:    document.getElementById('ec-nombre').value.trim(),
+    telefono:  document.getElementById('ec-tel').value.trim(),
+    cedula:    document.getElementById('ec-cedula').value.trim(),
+    empresa:   document.getElementById('ec-empresa').value.trim(),
+    correo:    document.getElementById('ec-correo').value.trim(),
+    ciudad:    document.getElementById('ec-ciudad').value.trim(),
+    direccion: document.getElementById('ec-dir').value.trim()
+  };
+  if (!d.nombre || !d.telefono) { toast('Nombre y teléfono son obligatorios', 'warn'); return; }
+  api('updateCliente', d).then(res => {
+    if (!res || !res.ok) { toast((res && res.msg) || 'Error guardando', 'warn'); return; }
+    toast('Cliente actualizado ✓', 'ok');
+    api('getClientes').then(data => {
+      clientes = data;
+      renderCliList(data);
+      const q = document.getElementById('cli-search-main');
+      if (q && q.value) filtrarClientesPrincipal(q.value);
+      const nuevo = data.findIndex(x => _cdDigits(x.telefono) === _cdDigits(d.telefono));
+      cerrarTodosBS();
+      if (nuevo >= 0) abrirCliDetalle(nuevo);
+    }).catch(() => cerrarTodosBS());
+  }).catch(() => toast('Error guardando', 'err'));
 }
 
 function filtrarClientesPrincipal(q) {
@@ -3196,21 +3323,30 @@ function loadOrdenes() {
 }
 
 function filtrarOrdenes(q) {
-  if (!q) { renderOrdenes(ordenesCache); return; }
-  const ql = q.toLowerCase();
+  const ql = (q || '').toLowerCase().trim();
+  if (!ql) { renderOrdenes(ordenesCache); return; }
   renderOrdenes(ordenesCache.filter(o =>
     o.orden.toLowerCase().includes(ql) ||
-    (o.clienteNombre||'').toLowerCase().includes(ql)
+    (o.clienteNombre || '').toLowerCase().includes(ql) ||
+    String(o.clienteTelefono || '').includes(ql) ||
+    (o.fecha || '').toLowerCase().includes(ql) ||
+    (o.items || []).some(it => (it.material + ' ' + it.color).toLowerCase().includes(ql))
   ));
 }
 
-function renderOrdenes(list) {
+let ordLista = [];
+let ordShown = 50;
+function ordMas() { ordShown += 50; renderOrdenes(ordLista, true); }
+
+function renderOrdenes(list, keep) {
+  ordLista = list;
+  if (!keep) ordShown = 50;
   const el = document.getElementById('ord-list');
   if (!list.length) {
     el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--gray);font-size:14px">Sin órdenes registradas</div>';
     return;
   }
-  el.innerHTML = list.map(o => {
+  el.innerHTML = list.slice(0, ordShown).map(o => {
     const pagado  = o.pagado !== 'No';
     const badge   = pagado
       ? `<span style="background:#e8f5e9;color:#2E7D32;font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px">PAGADO</span>`
@@ -3233,7 +3369,9 @@ function renderOrdenes(list) {
       </div>
       <div style="font-weight:900;font-size:17px;color:var(--gd);white-space:nowrap">${cop(o.total)}</div>
     </div>`;
-  }).join('');
+  }).join('') + (list.length > ordShown
+    ? `<button onclick="ordMas()" style="width:100%;padding:13px;background:#fff;border:1.5px solid var(--bdr);border-radius:12px;font-size:13px;font-weight:700;color:var(--gray);cursor:pointer;margin-bottom:20px">Mostrar más (${list.length - ordShown} restantes)</button>`
+    : `<div style="text-align:center;font-size:11px;color:#bbb;padding:6px 0 20px">${list.length} ${list.length === 1 ? 'orden' : 'órdenes'}</div>`);
 }
 
 function abrirOrdenDetalle(o) {
