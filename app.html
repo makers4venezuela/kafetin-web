@@ -735,6 +735,11 @@ input:focus,select:focus{border-color:var(--y)}
     <span id="bod-total" style="font-size:22px;font-weight:900;color:var(--gd)"></span>
   </div>
 
+  <!-- Etiqueta de envío -->
+  <button onclick="abrirEtiqueta()" style="width:100%;margin-bottom:12px;background:#f5f5f5;border:1.5px solid var(--bdr);border-radius:10px;padding:11px;font-size:13px;font-weight:700;color:var(--k);cursor:pointer">
+    🏷️ Etiqueta de envío
+  </button>
+
   <!-- Agregar filamento a la orden -->
   <div style="margin-bottom:10px">
     <button onclick="toggleBodAddFil()" style="width:100%;background:#f0faf0;border:1.5px dashed var(--g);border-radius:10px;padding:10px;font-size:13px;font-weight:700;color:var(--g);cursor:pointer">
@@ -1217,6 +1222,22 @@ input:focus,select:focus{border-color:var(--y)}
   </div>
   <button class="btn btn-g" onclick="guardarCliente()" style="margin-bottom:8px">Guardar cliente</button>
   <button class="btn btn-ghost" onclick="cerrarNuevoCli()" style="font-size:14px;padding:12px">Cancelar</button>
+</div>
+
+<!-- ═══ ETIQUETA DE ENVÍO ═══ -->
+<div class="bsheet" id="bs-etiqueta" style="max-height:92vh;overflow-y:auto">
+  <div class="bsheet-title">Etiqueta de envío</div>
+  <div class="bsheet-sub" id="etq-sub">—</div>
+  <div class="rep-toggle" style="margin:4px 0 12px">
+    <button id="etq-m-color" onclick="setEtqModo('color')">Color</button>
+    <button id="etq-m-bn" onclick="setEtqModo('bn')">Térmica B/N</button>
+  </div>
+  <div id="etq-wrap" style="background:#e9e7df;border-radius:12px;padding:10px;margin-bottom:10px;overflow:hidden">
+    <div id="etq-prev" style="transform-origin:top left"></div>
+  </div>
+  <div id="etq-aviso" style="font-size:12px;color:#e65100;margin-bottom:10px"></div>
+  <button class="btn btn-g" onclick="imprimirEtiqueta()" style="margin-bottom:8px">🖨️ Imprimir etiqueta</button>
+  <button class="btn btn-ghost" onclick="volverDeEtiqueta()" style="font-size:14px;padding:12px">Volver a la orden</button>
 </div>
 
 <!-- ═══ DETALLE DE CLIENTE ═══ -->
@@ -3372,6 +3393,127 @@ function renderOrdenes(list, keep) {
   }).join('') + (list.length > ordShown
     ? `<button onclick="ordMas()" style="width:100%;padding:13px;background:#fff;border:1.5px solid var(--bdr);border-radius:12px;font-size:13px;font-weight:700;color:var(--gray);cursor:pointer;margin-bottom:20px">Mostrar más (${list.length - ordShown} restantes)</button>`
     : `<div style="text-align:center;font-size:11px;color:#bbb;padding:6px 0 20px">${list.length} ${list.length === 1 ? 'orden' : 'órdenes'}</div>`);
+}
+
+// ── Etiqueta de envío ────────────────────────────────────────
+const ETQ_REMITENTE = {
+  nombre: 'Sebastián Álvarez', cedula: '1152438126',
+  direccion: 'Cra 84F #3D-150', ciudad: 'Medellín',
+  telefono: '315 542 5240', instagram: '@kafetin.co'
+};
+const ETQ_CSS = `
+.etq{width:340px;height:510px;box-sizing:border-box;background:#fff;color:#000;border:1px solid #000;display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.etq *{box-sizing:border-box}
+.etq-band{position:relative;flex-shrink:0;overflow:hidden}
+.etq-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.etq-head{height:86px;border-bottom:2px solid #000}
+.etq-foot{height:34px;border-top:2px solid #000}
+.etq-plq{position:absolute;background:#fff;border:1px solid #000;padding:5px 9px}
+.etq-sec{padding:9px 14px;border-bottom:1px solid #000;font-size:12px;line-height:1.5}
+.etq-k{font-size:11px;font-weight:700;margin-bottom:2px}
+.etq-dest{padding:12px 14px;flex:1;border-bottom:1px solid #000;overflow:hidden}
+.etq-cont{padding:8px 14px;font-size:12px;line-height:1.5;flex-shrink:0}
+.etq-cont .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}`;
+let etqModo = 'color';
+try { etqModo = localStorage.getItem('etqModo') === 'bn' ? 'bn' : 'color'; } catch (e) {}
+let etqCli = null;
+
+(function () {
+  const s = document.createElement('style');
+  s.textContent = ETQ_CSS;
+  document.head.appendChild(s);
+})();
+
+function _etqImg(nombre) { return new URL('etiqueta/' + nombre, location.href).href; }
+
+function _etqHTML(o, cli, modo) {
+  const e = _repEsc, bn = modo === 'bn', ext = bn ? 'png' : 'jpg';
+  const nombre = (cli && cli.nombre) || o.clienteNombre || 'Sin cliente';
+  const tel    = (cli && cli.telefono) || o.clienteTelefono || '';
+  const linea2 = [cli && cli.empresa, cli && cli.cedula ? 'CC ' + cli.cedula : ''].filter(Boolean).join(' · ');
+  const items  = (o.items || []).map(i =>
+    (['Producto','Repuesto','Accesorio','Otro'].includes(i.material) ? i.color : i.material + ' ' + i.color) + ' x' + i.cantidad);
+  const R = ETQ_REMITENTE;
+  return `<div class="etq">
+    <div class="etq-band etq-head"><img class="etq-bg" src="${_etqImg('banda-head-' + (bn ? 'bn.png' : 'color.jpg'))}" alt="">
+      <div class="etq-plq" style="left:12px;top:12px;padding:4px 8px"><img src="${_etqImg(bn ? 'logo-bn.png' : 'logo-color.png')}" style="height:52px;display:block" alt="Kafetin"></div>
+      <div class="etq-plq" style="right:12px;top:18px;text-align:right;line-height:1.25"><div style="font-size:15px;font-weight:700">Orden ${e(o.orden)}</div><div style="font-size:11px">${e((o.fecha || '').slice(0, 10))}</div></div>
+    </div>
+    <div class="etq-sec"><div class="etq-k">Remitente</div>
+      <div><b>${e(R.nombre)}</b> · CC ${e(R.cedula)}</div>
+      <div>${e(R.direccion)}, ${e(R.ciudad)}</div>
+      <div>Tel. ${e(R.telefono)} · ${e(R.instagram)}</div></div>
+    <div class="etq-dest">
+      <div class="etq-k" style="margin-bottom:5px">Destinatario</div>
+      <div style="font-size:24px;font-weight:700;line-height:1.15;margin-bottom:3px">${e(nombre)}</div>
+      ${linea2 ? `<div style="font-size:13px;margin-bottom:9px">${e(linea2)}</div>` : '<div style="margin-bottom:9px"></div>'}
+      ${tel ? `<div style="font-size:20px;font-weight:700;margin-bottom:9px">${e(tel)}</div>` : ''}
+      ${cli && cli.direccion ? `<div style="font-size:16px;line-height:1.35">${e(cli.direccion)}</div>` : ''}
+      ${cli && cli.ciudad ? `<div style="font-size:20px;font-weight:700">${e(cli.ciudad)}</div>` : ''}
+    </div>
+    <div class="etq-cont"><div class="etq-k">Contenido</div><div class="t">${items.length} ${items.length === 1 ? 'producto' : 'productos'}: ${e(items.join(', '))}</div></div>
+    <div class="etq-band etq-foot"><img class="etq-bg" src="${_etqImg('banda-foot-' + (bn ? 'bn.png' : 'color.jpg'))}" alt="">
+      <div class="etq-plq" style="right:12px;top:6px;padding:1px 8px;font-size:12px;font-weight:700">kafetin.co</div></div>
+  </div>`;
+}
+
+function abrirEtiqueta() {
+  const o = bodOrdenActual;
+  if (!o) return;
+  const listo = clientes.length ? Promise.resolve() : api('getClientes').then(d => { clientes = d; }).catch(() => {});
+  listo.then(() => {
+    const tel = _cdDigits(o.clienteTelefono), nom = (o.clienteNombre || '').trim().toLowerCase();
+    etqCli = clientes.find(c => tel && _cdDigits(c.telefono) === tel)
+          || clientes.find(c => nom && (c.nombre || '').trim().toLowerCase() === nom) || null;
+    document.getElementById('etq-sub').textContent = o.orden + ' · ' + (o.clienteNombre || 'Sin cliente');
+    cerrarTodosBS();
+    abrirBS('bs-etiqueta');
+    renderEtqPreview();
+  });
+}
+
+function renderEtqPreview() {
+  const o = bodOrdenActual;
+  if (!o) return;
+  document.getElementById('etq-m-color').classList.toggle('on', etqModo === 'color');
+  document.getElementById('etq-m-bn').classList.toggle('on', etqModo === 'bn');
+  const prev = document.getElementById('etq-prev');
+  prev.innerHTML = _etqHTML(o, etqCli, etqModo);
+  const wrap = document.getElementById('etq-wrap');
+  const sc = Math.min(1, (wrap.clientWidth - 20) / 340) || 1;
+  prev.style.transform = 'scale(' + sc + ')';
+  prev.style.width = '340px';
+  prev.style.height = (510 * sc) + 'px';
+  const falta = [];
+  if (!etqCli) falta.push('este cliente no está en la lista de clientes');
+  else { if (!etqCli.direccion) falta.push('falta la dirección'); if (!etqCli.ciudad) falta.push('falta la ciudad'); }
+  document.getElementById('etq-aviso').textContent = falta.length
+    ? 'Ojo: ' + falta.join(' y ') + '. Complétalo en Clientes → ✏️ Editar y vuelve a abrir la etiqueta.' : '';
+}
+
+function setEtqModo(m) {
+  etqModo = m;
+  try { localStorage.setItem('etqModo', m); } catch (e) {}
+  renderEtqPreview();
+}
+
+function volverDeEtiqueta() {
+  cerrarTodosBS();
+  if (bodOrdenActual) abrirOrdenDetalle(bodOrdenActual);
+}
+
+function imprimirEtiqueta() {
+  const o = bodOrdenActual;
+  if (!o) return;
+  const w = window.open('', '_blank');
+  if (!w) { toast('Permite las ventanas emergentes para imprimir', 'warn'); return; }
+  const doc = '<!doctype html><html><head><meta charset="utf-8"><title>Etiqueta ' + _repEsc(o.orden) + '</title><style>' +
+    '@page{size:100mm 150mm;margin:0}html,body{margin:0;padding:0;background:#fff}' +
+    '.sheet{width:100mm;height:150mm;overflow:hidden}.sheet .etq{transform:scale(1.1118);transform-origin:top left}' +
+    ETQ_CSS + '</style></head><body><div class="sheet">' + _etqHTML(o, etqCli, etqModo) + '</div>' +
+    '<script>(function(){var im=[].slice.call(document.images),n=im.length,go=function(){setTimeout(function(){window.focus();window.print();},200)};' +
+    'if(!n)return go();im.forEach(function(i){var d=function(){if(--n===0)go()};if(i.complete)d();else{i.onload=d;i.onerror=d}})})();<\/script></body></html>';
+  w.document.open(); w.document.write(doc); w.document.close();
 }
 
 function abrirOrdenDetalle(o) {
