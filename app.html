@@ -1228,9 +1228,15 @@ input:focus,select:focus{border-color:var(--y)}
 <div class="bsheet" id="bs-etiqueta" style="max-height:92vh;overflow-y:auto">
   <div class="bsheet-title">Etiqueta de envío</div>
   <div class="bsheet-sub" id="etq-sub">—</div>
-  <div class="rep-toggle" style="margin:4px 0 12px">
-    <button id="etq-m-color" onclick="setEtqModo('color')">Color</button>
-    <button id="etq-m-bn" onclick="setEtqModo('bn')">Térmica B/N</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px">
+    <div class="rep-toggle">
+      <button id="etq-t-10x5" onclick="setEtqTam('10x5')">10 × 5 cm</button>
+      <button id="etq-t-10x15" onclick="setEtqTam('10x15')">10 × 15 cm</button>
+    </div>
+    <div class="rep-toggle">
+      <button id="etq-m-color" onclick="setEtqModo('color')">Color</button>
+      <button id="etq-m-bn" onclick="setEtqModo('bn')">Térmica B/N</button>
+    </div>
   </div>
   <div id="etq-wrap" style="background:#e9e7df;border-radius:12px;padding:10px;margin-bottom:10px;overflow:hidden">
     <div id="etq-prev" style="transform-origin:top left"></div>
@@ -3413,7 +3419,23 @@ const ETQ_CSS = `
 .etq-k{font-size:11px;font-weight:700;margin-bottom:2px}
 .etq-dest{padding:12px 14px;flex:1;border-bottom:1px solid #000;overflow:hidden}
 .etq-cont{padding:8px 14px;font-size:12px;line-height:1.5;flex-shrink:0}
-.etq-cont .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}`;
+.etq-cont .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.etq5{position:relative;width:340px;height:170px;box-sizing:border-box;background:#fff;color:#000;border:1px solid #000;overflow:hidden;font-family:Arial,Helvetica,sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.etq5 *{box-sizing:border-box}
+.etq5.co{--ink:#0F0F23;--acc:#F5B800}.etq5.bn{--ink:#000;--acc:#fff}
+.etq5-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.etq5-card{position:absolute;background:#fff;border:2px solid #000;box-shadow:3px 3px 0 #000}
+.etq5-dest{left:8px;top:14px;width:222px;height:104px;padding:15px 9px 3px}
+.etq5-brand{left:238px;top:14px;width:94px;height:104px;padding:5px 4px}
+.etq5-strip{left:8px;top:126px;width:324px;height:34px;padding:3px 8px 0 28px}
+.etq5-tab{position:absolute;background:var(--ink);color:#fff;font-weight:700;letter-spacing:.1em;border:1px solid #000;white-space:nowrap}
+.etq5-nm{font-size:21px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.etq5-em{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.etq5-tel{font-size:15px;font-weight:700;line-height:1.25}
+.etq5-dir{font-size:12px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.etq5-chip{display:inline-block;background:var(--acc);border:1px solid #000;font-size:8px;font-weight:700;letter-spacing:.14em;padding:1px 5px}`;
+let etqTam = '10x5';
+try { etqTam = localStorage.getItem('etqTam') === '10x15' ? '10x15' : '10x5'; } catch (e) {}
 let etqModo = 'color';
 try { etqModo = localStorage.getItem('etqModo') === 'bn' ? 'bn' : 'color'; } catch (e) {}
 let etqCli = null;
@@ -3426,7 +3448,40 @@ let etqCli = null;
 
 function _etqImg(nombre) { return new URL('etiqueta/' + nombre, location.href).href; }
 
-function _etqHTML(o, cli, modo) {
+function _etqHTML(o, cli, modo, tam) {
+  return (tam || etqTam) === '10x5' ? _etq5HTML(o, cli, modo) : _etq15HTML(o, cli, modo);
+}
+
+function _etq5HTML(o, cli, modo) {
+  const e = _repEsc, bn = modo === 'bn', R = ETQ_REMITENTE;
+  const nombre = (cli && cli.nombre) || o.clienteNombre || 'Sin cliente';
+  const tel    = (cli && cli.telefono) || o.clienteTelefono || '';
+  const linea2 = [cli && cli.empresa, cli && cli.cedula ? 'CC ' + cli.cedula : ''].filter(Boolean).join(' · ');
+  const dir    = [cli && cli.direccion].filter(Boolean).join('');
+  return `<div class="etq5 ${bn ? 'bn' : 'co'}">
+    <img class="etq5-bg" src="${_etqImg('fondo-10x5-' + (bn ? 'bn.png' : 'color.jpg'))}" alt="">
+    <div class="etq5-card etq5-dest">
+      <div class="etq5-tab" style="left:9px;top:-10px;font-size:9px;padding:2px 7px">PARA</div>
+      ${cli && cli.ciudad ? `<div class="etq5-tab" style="right:8px;top:-13px;font-size:14px;padding:3px 8px;max-width:150px;overflow:hidden;text-overflow:ellipsis">${e(String(cli.ciudad).toUpperCase())}</div>` : ''}
+      <div class="etq5-nm" style="font-size:${nombre.length <= 15 ? 21 : nombre.length <= 24 ? 17 : 14}px;${nombre.length > 15 ? 'white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;' : ''}">${e(nombre)}</div>
+      ${linea2 ? `<div class="etq5-em">${e(linea2)}</div>` : ''}
+      ${tel ? `<div class="etq5-tel">${e(tel)}</div>` : ''}
+      ${dir ? `<div class="etq5-dir">${e(dir)}</div>` : ''}
+    </div>
+    <div class="etq5-card etq5-brand" style="text-align:center">
+      <img src="${_etqImg(bn ? 'logo-bn.png' : 'logo-color.png')}" style="height:34px;display:block;margin:0 auto 3px" alt="Kafetin">
+      <div style="margin-bottom:2px"><span class="etq5-chip">ORDEN</span></div>
+      <div style="font-size:20px;font-weight:700;line-height:1">${e(o.orden)}</div>
+      <div style="font-size:10px;margin-top:1px">${e((o.fecha || '').slice(0, 10))}</div>
+    </div>
+    <div class="etq5-card etq5-strip">
+      <div class="etq5-tab" style="left:-2px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font-size:9px;padding:6px 2px;border-left:0">DE</div>
+      <div style="font-size:10px;line-height:1.3;white-space:nowrap;overflow:hidden"><b>${e(R.nombre)}</b> · CC ${e(R.cedula)} · ${e(R.telefono)}<br>${e(R.direccion)}, ${e(R.ciudad)} · ${e(R.instagram)}</div>
+    </div>
+  </div>`;
+}
+
+function _etq15HTML(o, cli, modo) {
   const e = _repEsc, bn = modo === 'bn', ext = bn ? 'png' : 'jpg';
   const nombre = (cli && cli.nombre) || o.clienteNombre || 'Sin cliente';
   const tel    = (cli && cli.telefono) || o.clienteTelefono || '';
@@ -3477,18 +3532,26 @@ function renderEtqPreview() {
   if (!o) return;
   document.getElementById('etq-m-color').classList.toggle('on', etqModo === 'color');
   document.getElementById('etq-m-bn').classList.toggle('on', etqModo === 'bn');
+  document.getElementById('etq-t-10x5').classList.toggle('on', etqTam === '10x5');
+  document.getElementById('etq-t-10x15').classList.toggle('on', etqTam === '10x15');
   const prev = document.getElementById('etq-prev');
   prev.innerHTML = _etqHTML(o, etqCli, etqModo);
   const wrap = document.getElementById('etq-wrap');
   const sc = Math.min(1, (wrap.clientWidth - 20) / 340) || 1;
   prev.style.transform = 'scale(' + sc + ')';
   prev.style.width = '340px';
-  prev.style.height = (510 * sc) + 'px';
+  prev.style.height = ((etqTam === '10x5' ? 170 : 510) * sc) + 'px';
   const falta = [];
   if (!etqCli) falta.push('este cliente no está en la lista de clientes');
   else { if (!etqCli.direccion) falta.push('falta la dirección'); if (!etqCli.ciudad) falta.push('falta la ciudad'); }
   document.getElementById('etq-aviso').textContent = falta.length
     ? 'Ojo: ' + falta.join(' y ') + '. Complétalo en Clientes → ✏️ Editar y vuelve a abrir la etiqueta.' : '';
+}
+
+function setEtqTam(t) {
+  etqTam = t;
+  try { localStorage.setItem('etqTam', t); } catch (e) {}
+  renderEtqPreview();
 }
 
 function setEtqModo(m) {
@@ -3508,8 +3571,8 @@ function imprimirEtiqueta() {
   const w = window.open('', '_blank');
   if (!w) { toast('Permite las ventanas emergentes para imprimir', 'warn'); return; }
   const doc = '<!doctype html><html><head><meta charset="utf-8"><title>Etiqueta ' + _repEsc(o.orden) + '</title><style>' +
-    '@page{size:100mm 150mm;margin:0}html,body{margin:0;padding:0;background:#fff}' +
-    '.sheet{width:100mm;height:150mm;overflow:hidden}.sheet .etq{transform:scale(1.1118);transform-origin:top left}' +
+    '@page{size:100mm ' + (etqTam === '10x5' ? '50' : '150') + 'mm;margin:0}html,body{margin:0;padding:0;background:#fff}' +
+    '.sheet{width:100mm;height:' + (etqTam === '10x5' ? '50' : '150') + 'mm;overflow:hidden}.sheet .etq,.sheet .etq5{transform:scale(1.1118);transform-origin:top left}' +
     ETQ_CSS + '</style></head><body><div class="sheet">' + _etqHTML(o, etqCli, etqModo) + '</div>' +
     '<script>(function(){var im=[].slice.call(document.images),n=im.length,go=function(){setTimeout(function(){window.focus();window.print();},200)};' +
     'if(!n)return go();im.forEach(function(i){var d=function(){if(--n===0)go()};if(i.complete)d();else{i.onload=d;i.onerror=d}})})();<\/script></body></html>';
