@@ -218,6 +218,26 @@ input:focus,select:focus{border-color:var(--y)}
 .metric{background:var(--card);border-radius:10px;padding:12px 8px;text-align:center;border:1px solid var(--bdr)}
 .metric-val{font-size:17px;font-weight:800}
 .metric-lbl{font-size:10px;color:var(--gray);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.rep-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.rep-chips::-webkit-scrollbar{display:none}
+.rep-chip{flex-shrink:0;padding:7px 13px;border-radius:20px;border:1.5px solid var(--bdr);background:#fff;font-size:12px;font-weight:700;color:var(--gray);cursor:pointer}
+.rep-chip.on{background:var(--k);color:#fff;border-color:var(--k)}
+.rep-dates{display:flex;gap:8px;margin-bottom:8px}
+.rep-dates label{flex:1;min-width:0;font-size:10px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.5px}
+.rep-dates input{display:block;width:100%;box-sizing:border-box;padding:9px 8px;border:1.5px solid var(--bdr);border-radius:10px;font-size:15px;margin-top:3px;background:#fff;color:var(--k);font-family:inherit}
+.rep-filters{display:flex;gap:8px;margin-bottom:12px}
+.rep-filters select{flex:1;min-width:0;width:auto;font-size:13px;padding:9px 8px}
+.rep-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.rep-kpis .metric-val{font-size:19px}
+.rep-toggle{display:inline-flex;border:1.5px solid var(--bdr);border-radius:10px;overflow:hidden}
+.rep-toggle button{padding:5px 12px;font-size:11px;font-weight:800;background:#fff;border:none;color:var(--gray);cursor:pointer}
+.rep-toggle button.on{background:var(--k);color:#fff}
+.rep-chart{display:flex;align-items:stretch;gap:3px;height:150px;overflow-x:auto}
+.rep-bar-col{flex:1 0 14px;max-width:44px;display:flex;flex-direction:column;cursor:pointer}
+.rep-bar-wrap{flex:1;display:flex;align-items:flex-end;width:100%}
+.rep-bar{width:100%;background:var(--g);border-radius:3px 3px 0 0}
+.rep-bar-col.sel .rep-bar{background:var(--y)}
+.rep-bar-lbl{font-size:9px;color:var(--gray);text-align:center;height:12px;margin-top:3px;white-space:nowrap}
 
 /* ── Sale history rows ── */
 .sale-row{display:flex;align-items:center;padding:10px 0;border-bottom:1px solid var(--bdr)}
@@ -2059,58 +2079,253 @@ function filtrarClientesPrincipal(q) {
 // ─────────────────────────────────────────────────────────────
 // REPORTES
 // ─────────────────────────────────────────────────────────────
+const REP_NONFIL = ['Producto','Repuesto','Accesorio','Otro'];
+const REP_MESES  = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+let repRows = [];
+let repBars = [];
+const repSt = { preset:'mes', desde:'', hasta:'', mat:'todos', canal:'todos', metric:'total' };
+
+function _repEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function _repISO(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function _repNum(n) { return Number((+n || 0).toFixed(2)).toLocaleString('es-CO'); }
+function _repFechaLarga(iso) { return +iso.slice(8) + ' ' + REP_MESES[+iso.slice(5,7)-1].toLowerCase() + ' ' + iso.slice(0,4); }
+
+function _repPresetRange(p) {
+  const now = new Date(), t = _repISO(now);
+  if (p === 'hoy')    return [t, t];
+  if (p === '7d')     { const d = new Date(now); d.setDate(d.getDate()-6); return [_repISO(d), t]; }
+  if (p === 'mes')    return [_repISO(new Date(now.getFullYear(), now.getMonth(), 1)), t];
+  if (p === 'mesant') return [_repISO(new Date(now.getFullYear(), now.getMonth()-1, 1)), _repISO(new Date(now.getFullYear(), now.getMonth(), 0))];
+  if (p === 'anio')   return [now.getFullYear() + '-01-01', t];
+  return ['', ''];
+}
+
+function _repDays(a, b) {
+  const out = [], d = new Date(a + 'T00:00:00'), e = new Date(b + 'T00:00:00');
+  while (d <= e) { out.push(_repISO(d)); d.setDate(d.getDate()+1); }
+  return out;
+}
+function _repMonths(a, b) {
+  const out = []; let y = +a.slice(0,4), m = +a.slice(5,7);
+  const ey = +b.slice(0,4), em = +b.slice(5,7);
+  while (y < ey || (y === ey && m <= em)) { out.push(y + '-' + String(m).padStart(2,'0')); m++; if (m > 12) { m = 1; y++; } }
+  return out;
+}
+
+function _repFiltered() {
+  let a = repSt.desde, b = repSt.hasta;
+  if (a && b && a > b) { const x = a; a = b; b = x; }
+  return repRows.filter(r => {
+    if (a && r.f < a) return false;
+    if (b && r.f > b) return false;
+    if (repSt.mat === '__fil'  && REP_NONFIL.includes(r.m)) return false;
+    if (repSt.mat === '__prod' && !REP_NONFIL.includes(r.m)) return false;
+    if (repSt.mat !== 'todos' && repSt.mat !== '__fil' && repSt.mat !== '__prod' && r.m !== repSt.mat) return false;
+    if (repSt.canal !== 'todos' && r.ca !== repSt.canal) return false;
+    return true;
+  });
+}
+
+function _repOrdenes(rows) {
+  const s = new Set();
+  rows.forEach((r, i) => s.add(r.o || ('_' + r.f + r.h + i)));
+  return s.size;
+}
+
 function loadReportes() {
   document.getElementById('reportes-body').innerHTML = '<div class="spin"></div>';
-  Promise.all([
-    api('getReportes'),
-    api('getSmartAlertas')
-  ]).then(([rep, alerts]) => {
-    smartAlerts = alerts;
-    renderReportes(rep, alerts);
+  if (!repSt.desde && !repSt.hasta && repSt.preset !== 'todo') {
+    const [a, b] = _repPresetRange(repSt.preset); repSt.desde = a; repSt.hasta = b;
+  }
+  api('getVentasDetalle').then(res => {
+    if (!res || !Array.isArray(res.ventas)) {
+      document.getElementById('reportes-body').innerHTML =
+        '<div class="card" style="text-align:center;color:var(--gray);font-size:13px">No se pudieron cargar las ventas.<br>Verifica que el script de Google esté actualizado.</div>';
+      return;
+    }
+    repRows = res.ventas;
+    renderReportes();
   }).catch(() => toast('Error cargando reportes', 'err'));
 }
 
-function renderReportes(rep, alerts) {
-  let html = '';
+function repSetPreset(p) {
+  repSt.preset = p;
+  if (p !== 'rango') { const [a, b] = _repPresetRange(p); repSt.desde = a; repSt.hasta = b; }
+  renderReportes();
+}
+function repSetDate(which, val) { repSt[which] = val; repSt.preset = 'rango'; renderReportes(); }
+function repSetMat(v)   { repSt.mat = v;   renderReportes(); }
+function repSetCanal(v) { repSt.canal = v; renderReportes(); }
+function repSetMetric(m) { repSt.metric = m; renderReportes(); }
 
-  // ── Sales metrics ──
-  html += `<div class="sect-lbl">💰 VENTAS</div>
-  <div class="metrics">
-    <div class="metric"><div class="metric-val">${copk(rep.totalHoy)}</div><div class="metric-lbl">Hoy</div></div>
-    <div class="metric"><div class="metric-val">${copk(rep.totalMes)}</div><div class="metric-lbl">Este mes</div></div>
-    <div class="metric"><div class="metric-val">${copk(rep.totalAnio)}</div><div class="metric-lbl">Este año</div></div>
-  </div>`;
+function repBarInfo(i) {
+  const b = repBars[i]; if (!b) return;
+  document.querySelectorAll('.rep-bar-col').forEach((el, k) => el.classList.toggle('sel', k === i));
+  const partes = [cop(b.t)];
+  if (b.kg) partes.push(_repNum(b.kg) + ' kg');
+  if (b.u)  partes.push(_repNum(b.u) + ' uds');
+  partes.push(b.o + (b.o === 1 ? ' orden' : ' órdenes'));
+  document.getElementById('rep-bar-info').innerHTML = '<b>' + _repEsc(b.label) + '</b> · ' + partes.join(' · ');
+}
 
-  // ── Top sellers ──
-  if (rep.topSellers && rep.topSellers.length) {
-    const mx = rep.topSellers[0].cant || 1;
-    html += `<div class="card">
-      <div class="card-title">🏆 Top filamentos (kg vendidos)</div>
-      ${rep.topSellers.map(s => `
+function _repListaBarras(map, total, mostrarPct) {
+  const items = Object.entries(map).sort((a, b) => b[1] - a[1]);
+  if (!items.length) return '<div style="font-size:12px;color:var(--gray)">Sin datos</div>';
+  const mx = items[0][1] || 1;
+  return items.map(([k, v]) => `
+    <div class="top-row">
+      <div class="top-name">${_repEsc(k)}</div>
+      <div class="top-bar-wrap"><div class="top-bar" style="width:${v/mx*100}%"></div></div>
+      <div class="top-qty" style="min-width:78px">${cop(v)}${mostrarPct && total ? ' · ' + Math.round(v/total*100) + '%' : ''}</div>
+    </div>`).join('');
+}
+
+function renderReportes() {
+  const rows = _repFiltered();
+  const esc  = _repEsc;
+
+  // ── Totales ──
+  let total = 0, kg = 0, uds = 0, porCobrar = 0;
+  const ordCobrar = new Set();
+  rows.forEach((r, i) => {
+    total += r.t;
+    if (REP_NONFIL.includes(r.m)) uds += r.q; else kg += r.q;
+    if (!r.p) { porCobrar += r.t; ordCobrar.add(r.o || ('_' + i)); }
+  });
+  const nOrd    = _repOrdenes(rows);
+  const nOrdAll = _repOrdenes(repRows);
+  const ticket  = nOrd ? total / nOrd : 0;
+
+  // ── Controles ──
+  const presets = [['hoy','Hoy'],['7d','7 días'],['mes','Este mes'],['mesant','Mes pasado'],['anio','Este año'],['todo','Todo'],['rango','Rango']];
+  const mats    = [...new Set(repRows.map(r => r.m))].sort();
+  const canales = [...new Set(repRows.map(r => r.ca))].sort();
+
+  let html = `
+    <div class="rep-chips">${presets.map(([k, l]) =>
+      `<button class="rep-chip${repSt.preset === k ? ' on' : ''}" onclick="repSetPreset('${k}')">${l}</button>`).join('')}</div>
+    <div class="rep-dates">
+      <label>Desde<input type="date" value="${esc(repSt.desde)}" onchange="repSetDate('desde',this.value)"></label>
+      <label>Hasta<input type="date" value="${esc(repSt.hasta)}" onchange="repSetDate('hasta',this.value)"></label>
+    </div>
+    <div class="rep-filters">
+      <select onchange="repSetMat(this.value)">
+        <option value="todos"${repSt.mat==='todos'?' selected':''}>Todos los productos</option>
+        <option value="__fil"${repSt.mat==='__fil'?' selected':''}>Solo filamentos</option>
+        <option value="__prod"${repSt.mat==='__prod'?' selected':''}>Solo repuestos/otros</option>
+        ${mats.map(m => `<option value="${esc(m)}"${repSt.mat===m?' selected':''}>${esc(m)}</option>`).join('')}
+      </select>
+      <select onchange="repSetCanal(this.value)">
+        <option value="todos"${repSt.canal==='todos'?' selected':''}>Todos los canales</option>
+        ${canales.map(c => `<option value="${esc(c)}"${repSt.canal===c?' selected':''}>${esc(c)}</option>`).join('')}
+      </select>
+    </div>`;
+
+  // ── KPIs ──
+  html += `
+    <div class="rep-kpis">
+      <div class="metric"><div class="metric-val">${cop(total)}</div><div class="metric-lbl">Ventas</div></div>
+      <div class="metric"><div class="metric-val">${nOrd}</div><div class="metric-lbl">Órdenes</div></div>
+      <div class="metric"><div class="metric-val">${_repNum(kg)} kg</div><div class="metric-lbl">Filamento vendido</div></div>
+      <div class="metric"><div class="metric-val">${_repNum(uds)}</div><div class="metric-lbl">Unidades (repuestos/otros)</div></div>
+      <div class="metric"><div class="metric-val">${cop(ticket)}</div><div class="metric-lbl">Ticket promedio</div></div>
+      <div class="metric"${porCobrar ? ' style="border-color:#ef9a9a;background:#fff5f5"' : ''}><div class="metric-val"${porCobrar ? ' style="color:#c62828"' : ''}>${cop(porCobrar)}</div><div class="metric-lbl">Por cobrar · ${ordCobrar.size} ${ordCobrar.size === 1 ? 'orden' : 'órdenes'}</div></div>
+    </div>
+    <div style="font-size:11px;color:var(--gray);margin:-4px 2px 12px">Órdenes registradas en el sistema (histórico): <b>${nOrdAll}</b></div>`;
+
+  if (!rows.length) {
+    html += '<div class="card" style="text-align:center;color:var(--gray);font-size:13px;padding:30px 16px">Sin ventas con estos filtros</div>';
+    document.getElementById('reportes-body').innerHTML = html;
+    return;
+  }
+
+  // ── Toggle de métrica ──
+  const byQty = repSt.metric === 'qty';
+  const toggle = `<div class="rep-toggle">
+      <button class="${!byQty ? 'on' : ''}" onclick="repSetMetric('total')">$</button>
+      <button class="${byQty ? 'on' : ''}" onclick="repSetMetric('qty')">Cant.</button>
+    </div>`;
+
+  // ── Gráfica en el tiempo ──
+  const fechas = rows.map(r => r.f).sort();
+  let lo = repSt.desde || fechas[0], hi = repSt.hasta || fechas[fechas.length-1];
+  if (lo > hi) { const x = lo; lo = hi; hi = x; }
+  const diasSpan = Math.round((new Date(hi + 'T00:00:00') - new Date(lo + 'T00:00:00')) / 86400000);
+  const porDia   = diasSpan <= 45;
+  const keys     = porDia ? _repDays(lo, hi) : _repMonths(lo, hi);
+  const bk = {};
+  keys.forEach(k => bk[k] = { t: 0, q: 0, kg: 0, u: 0, ords: new Set() });
+  rows.forEach((r, i) => {
+    const b = bk[porDia ? r.f : r.f.slice(0, 7)];
+    if (!b) return;
+    b.t += r.t; b.q += r.q;
+    if (REP_NONFIL.includes(r.m)) b.u += r.q; else b.kg += r.q;
+    b.ords.add(r.o || ('_' + i));
+  });
+  repBars = keys.map(k => ({
+    t: bk[k].t, q: bk[k].q, kg: bk[k].kg, u: bk[k].u, o: bk[k].ords.size,
+    label: porDia ? _repFechaLarga(k) : REP_MESES[+k.slice(5)-1] + ' ' + k.slice(0,4),
+    short: porDia ? String(+k.slice(8)) : REP_MESES[+k.slice(5)-1]
+  }));
+  const val = b => byQty ? b.q : b.t;
+  const mxBar = Math.max(...repBars.map(val), 1);
+  html += `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="card-title" style="margin:0">📈 Ventas por ${porDia ? 'día' : 'mes'}</div>${toggle}
+      </div>
+      <div class="rep-chart">${repBars.map((b, i) =>
+        `<div class="rep-bar-col" onclick="repBarInfo(${i})"><div class="rep-bar-wrap"><div class="rep-bar" style="height:${Math.max(val(b)/mxBar*100, val(b) ? 3 : 0)}%"></div></div><div class="rep-bar-lbl">${b.short}</div></div>`).join('')}</div>
+      <div id="rep-bar-info" style="font-size:12px;color:var(--gray);margin-top:10px;min-height:16px">Toca una barra para ver el detalle</div>
+    </div>`;
+
+  // ── Top productos ──
+  const grp = {};
+  rows.forEach(r => {
+    const k = REP_NONFIL.includes(r.m) ? (r.c || r.m) : (r.m + ' ' + r.c);
+    if (!grp[k]) grp[k] = { t: 0, q: 0, unidad: REP_NONFIL.includes(r.m) ? 'uds' : 'kg' };
+    grp[k].t += r.t; grp[k].q += r.q;
+  });
+  const top = Object.entries(grp).sort((a, b) => (byQty ? b[1].q - a[1].q : b[1].t - a[1].t)).slice(0, 10);
+  const mxTop = top.length ? (byQty ? top[0][1].q : top[0][1].t) || 1 : 1;
+  html += `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="card-title" style="margin:0">🏆 Más vendidos</div>${toggle}
+      </div>
+      ${top.map(([k, g]) => `
         <div class="top-row">
-          <div class="top-name">${s.nombre}</div>
-          <div class="top-bar-wrap"><div class="top-bar" style="width:${s.cant/mx*100}%"></div></div>
-          <div class="top-qty">${s.cant} kg</div>
+          <div class="top-name">${esc(k)}</div>
+          <div class="top-bar-wrap"><div class="top-bar" style="width:${(byQty ? g.q : g.t)/mxTop*100}%"></div></div>
+          <div class="top-qty" style="min-width:78px">${byQty ? _repNum(g.q) + ' ' + g.unidad : cop(g.t)}</div>
         </div>`).join('')}
     </div>`;
-  }
 
-  // ── Recent sales ──
-  if (rep.recientes && rep.recientes.length) {
-    html += `<div class="card">
-      <div class="card-title">🕒 Últimas ventas</div>
-      ${rep.recientes.map(v => `
-        <div class="sale-row">
-          <div class="sale-info">
-            <div class="sale-item">${v.item}</div>
-            <div class="sale-meta">${v.fecha} · ${v.cantidad} kg${v.cliente?' · '+v.cliente:''}</div>
-          </div>
-          <div class="sale-total">${cop(v.total)}</div>
-        </div>`).join('')}
-    </div>`;
-  }
+  // ── Por canal y método de pago ──
+  const porCanal = {}, porMetodo = {};
+  rows.forEach(r => {
+    porCanal[r.ca] = (porCanal[r.ca] || 0) + r.t;
+    if (r.p) { const m = r.me || 'Sin método'; porMetodo[m] = (porMetodo[m] || 0) + r.t; }
+  });
+  html += `<div class="card"><div class="card-title">📦 Ventas por canal</div>${_repListaBarras(porCanal, total, true)}</div>`;
+  html += `<div class="card"><div class="card-title">💳 Cobrado por método de pago</div>${_repListaBarras(porMetodo, total - porCobrar, true)}</div>`;
+
+  html += `<button onclick="repDescargarCSV()" style="width:100%;padding:13px;background:#fff;border:1.5px solid var(--bdr);border-radius:12px;font-size:13px;font-weight:700;color:var(--gray);cursor:pointer;margin-bottom:20px">⬇️ Descargar CSV (${rows.length} líneas)</button>`;
 
   document.getElementById('reportes-body').innerHTML = html;
+}
+
+function repDescargarCSV() {
+  const rows = _repFiltered();
+  if (!rows.length) { toast('Sin datos en este rango', 'warn'); return; }
+  const head = ['Fecha','Hora','Orden','Material','Color','Cantidad','Total','Canal','Vendedor','Cliente','Pagado','Método'];
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csv = [head.map(q).join(',')].concat(rows.map(r =>
+    [r.f, r.h, r.o, r.m, r.c, r.q, r.t, r.ca, r.v, r.cl, r.p ? 'Sí' : 'No', r.me].map(q).join(','))).join('\r\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kafetin-ventas-' + (repSt.desde || 'inicio') + '_' + (repSt.hasta || 'hoy') + '.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
 // ─────────────────────────────────────────────────────────────
